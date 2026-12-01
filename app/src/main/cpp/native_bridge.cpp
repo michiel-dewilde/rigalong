@@ -405,6 +405,20 @@ Java_com_rigalong_NativeBridge_nativePlaitsEngineNames(JNIEnv* env, jobject) {
     return out;
 }
 
+// The Rings models, by the names a song stores. Static: there may be no Rings
+// instance at all until a song asks for one.
+JNIEXPORT jobjectArray JNICALL
+Java_com_rigalong_NativeBridge_nativeRingsModelNames(JNIEnv* env, jobject) {
+    jclass stringClass = env->FindClass("java/lang/String");
+    jobjectArray out = env->NewObjectArray(rigalong::RingsNode::kNumModels, stringClass, nullptr);
+    for (int i = 0; out != nullptr && i < rigalong::RingsNode::kNumModels; ++i) {
+        jstring name = env->NewStringUTF(rigalong::RingsNode::modelName(i));
+        env->SetObjectArrayElement(out, i, name);
+        env->DeleteLocalRef(name);
+    }
+    return out;
+}
+
 // ------------------------------------------------------------- fluidsynth
 //
 // A SoundFont is content, like an SFZ instrument: it lives outside the APK and

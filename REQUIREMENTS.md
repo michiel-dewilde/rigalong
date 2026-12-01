@@ -1098,6 +1098,11 @@ Stated (2026-10-11)
 * S20.1 The six engines stay: sfizz, setBfree, Surge XT, Dexed (DX7),
   Plaits, FluidSynth. No additions for now; new engines can come later as
   nodes without changing the model.
+  * (2026-12-01, Michiel) **Additions now:** Rings first, then OB-Xf,
+    Aeolus and amsynth; Vital left out. An added engine exists only as a
+    song's instance (the six stay built at start-up), and an engine is
+    known by its names, never by its place in a list: nothing a song
+    hashes to depends on the order of the engines.
 * S20.2 **Both orientations in every view**, the stage view included.
 * S20.3 Kept: the **MEASURE** tool (a click out through the device, heard on the
   built-in mic, reported as the acoustic round trip), in the environment

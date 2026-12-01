@@ -564,6 +564,7 @@ internal fun presetChoices(e: RackEngine, host: EngineHost): List<PresetChoice> 
             }
         }
         RackEngine.PLAITS -> plain(NativeBridge.nativePlaitsEngineNames().toList())
+        RackEngine.RINGS -> plain(NativeBridge.nativeRingsModelNames().toList())
     }
 }.getOrDefault(emptyList())
 

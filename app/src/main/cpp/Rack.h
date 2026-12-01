@@ -15,6 +15,7 @@
 #include "graph/SurgeNode.h"
 #include "graph/DexedNode.h"
 #include "graph/PlaitsNode.h"
+#include "graph/RingsNode.h"
 #include "graph/FluidNode.h"
 #include "graph/Nodes.h"
 #include "graph/FxNode.h"
@@ -39,15 +40,22 @@ class Rack {
 public:
     ~Rack();
 
-    // The engines, in the order the first six instances are built.
-    enum Engine { kSfizz, kSetBfree, kSurge, kDexed, kPlaits, kFluid, kEngines };
+    // The engines. The first kBuilt are the ones build() makes one of, in
+    // this order; the rest exist only as a song's instances (addInstance), so a
+    // song that does not use them costs nothing for them -- no memory, no
+    // start-up load (LOG 2026-12-01). The app names engines, never numbers
+    // them (nativeAddInstance takes Node::typeName), so the order here is the
+    // rack's own business.
+    enum Engine { kSfizz, kSetBfree, kSurge, kDexed, kPlaits, kFluid, kRings, kEngines };
+    static constexpr int kBuilt = kFluid + 1;
     static constexpr int kMaxInstances = 24;
 
     rigalong::Graph& graph() { return mGraph; }
 
     // An engine by the name of its nodes (Node::typeName: "sfizz", "Surge XT"),
-    // or -1; and that name, or "". The names are the first six instances' own,
-    // so there is no second list to keep in step. After build().
+    // or -1; and that name, or "". A built engine's name is its first
+    // instance's own, so there is no second list to keep in step; a song-only
+    // engine's is its node class's kTypeName. After build().
     int engineNamed(const std::string& name) const;
     const char* engineName(int type) const;
 

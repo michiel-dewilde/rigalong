@@ -138,6 +138,11 @@ object NativeBridge {
     // vendors them. No library to scan, so there is nothing async here.
     external fun nativePlaitsEngineNames(): Array<String>
 
+    // --- Rings --------------------------------------------------------------
+    // The six resonator models, by the names a song stores. Rings exists only
+    // as a song's instance, so these come from the class, not from a node.
+    external fun nativeRingsModelNames(): Array<String>
+
     // ----------------------------------------------------------- fluidsynth
     //
     // SF2 and SF3 SoundFonts. Fonts live beside the instrument library, not in

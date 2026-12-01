@@ -78,7 +78,9 @@ update "$ROOT/third_party/surge" "${SURGE_SUBMODULES[@]}"
 update "$ROOT/third_party/surge" --recursive libs/sst/sst-plugininfra
 
 # sfizz carries abseil, simde, dr_libs, wavpack and more, and builds them all.
-# setBfree, dexed, fluidsynth and stb need none: dexed carries JUCE, MTS-ESP,
+# eurorack must NOT recurse: it carries its own stmlib, and Rings is built
+# against Surge's (see the `rings` target in app/src/main/cpp/CMakeLists.txt).
+# setBfree, dexed, fluidsynth, stb and eurorack need none: dexed carries JUCE, MTS-ESP,
 # the VST3 SDK and the CLAP extensions, every one of them for the plugin and
 # none for the msfa engine, which is the only part compiled here.
 echo "sfizz:"

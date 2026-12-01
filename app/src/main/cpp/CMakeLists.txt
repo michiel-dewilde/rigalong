@@ -153,6 +153,49 @@ set_target_properties(msfa PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_definitions(msfa PRIVATE DEXED_ID="rigalong")
 target_compile_options(msfa PRIVATE -w $<$<CONFIG:Release>:-O3>)
 
+# ----------------------------------------------------------------- rings
+# Mutable Instruments Rings (MIT): the resonator -- modal bodies, sympathetic
+# and inharmonic strings, the FM voice, the chords, string and reverb. Not in
+# Surge's copy of eurorack (that has plaits, clouds and supercell), so it comes
+# from our fork of pichenettes/eurorack, `third_party/eurorack`.
+#
+# ONE STMLIB, SURGE'S. Upstream carries its own stmlib as a submodule; it is
+# never checked out here (init_deps.sh does not recurse into eurorack) and never
+# compiled. Rings is built against the stmlib already in this binary, which is
+# upstream's with float-literal suffixes and one clamp moved, and Rings calls
+# nothing upstream added since (LOG 2026-12-01). Two stmlibs in one binary
+# would be the two-tuning-libraries bug of FINDINGS 8 all over again.
+#
+# So Surge's eurorack directory is named FIRST, before ours: `stmlib/...` then
+# resolves to Surge's even if someone does check out eurorack's own, and
+# `rings/...` -- which Surge's does not have -- falls through to ours. The
+# link to surge::eurorack supplies stmlib's two compiled files (units.cc,
+# random.cc) as well.
+#
+# TEST=1 for the same reason as Plaits (below): stmlib's portable C rather than
+# 32-bit ARM assembly, and it must match what surge::eurorack was built with.
+#
+# The easter egg (string_synth_part.cc, "Disastrous Peace") is not built: a
+# separate polysynth inside the module, nothing the resonator needs.
+set(EURORACK_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/eurorack)
+
+add_library(rings STATIC
+        ${EURORACK_DIR}/rings/dsp/part.cc
+        ${EURORACK_DIR}/rings/dsp/resonator.cc
+        ${EURORACK_DIR}/rings/dsp/string.cc
+        ${EURORACK_DIR}/rings/dsp/fm_voice.cc
+        ${EURORACK_DIR}/rings/resources.cc)
+
+target_include_directories(rings PUBLIC
+        ${SURGE_DIR}/libs/eurorack/eurorack
+        ${EURORACK_DIR})
+target_link_libraries(rings PUBLIC surge::eurorack)
+# PRIVATE: TEST is far too common a macro to hand to everything that links
+# this. RingsNode.cpp gets it as a file property, as PlaitsNode.cpp does.
+target_compile_definitions(rings PRIVATE TEST=1)
+set_target_properties(rings PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_options(rings PRIVATE -w $<$<CONFIG:Release>:-O3>)
+
 
 # ------------------------------------------------------------- fluidsynth
 # SF2 and SF3 SoundFonts (LGPL-2.1). Asked for by name, and the format that
@@ -250,6 +293,7 @@ add_library(rigalong SHARED
         graph/SurgeNode.cpp
         graph/DexedNode.cpp
         graph/PlaitsNode.cpp
+        graph/RingsNode.cpp
         graph/FluidNode.cpp
         graph/FxNode.cpp)
 
@@ -264,7 +308,7 @@ add_library(rigalong SHARED
 # and it MUST match what eurorack itself was built with: it selects between two
 # bodies for the same inline functions, and disagreeing about that across
 # translation units is exactly the class of bug that cost a day in section 5c.
-set_source_files_properties(graph/PlaitsNode.cpp PROPERTIES
+set_source_files_properties(graph/PlaitsNode.cpp graph/RingsNode.cpp PROPERTIES
         COMPILE_DEFINITIONS TEST=1)
 
 target_include_directories(rigalong PRIVATE
@@ -285,6 +329,7 @@ target_link_libraries(rigalong
         rigalong::engine
         beatrix
         msfa
+        rings
         libfluidsynth
         fluidglue      # AFTER libfluidsynth -- see above
         surge::surge-common

@@ -78,6 +78,7 @@ instantiate/init/render sequence, which is what `HammondNode` follows.
 | **Surge XT** | **GPL-3.0-or-later** | the synthesiser, `third_party/surge`, linked as `surge-common` without JUCE |
 | **msfa** (inside Dexed) | **Apache-2.0** | the DX7 engine, `third_party/dexed/Source/msfa`, linked. Permissive, so it imposes nothing |
 | **Plaits** (Mutable Instruments) | MIT | sixteen synthesis models, linked as part of `surge::eurorack` -- no separate clone, covered by the Surge pin |
+| **Rings** (Mutable Instruments) | MIT | the resonator, `third_party/eurorack` (rings/ only), linked as the `rings` target. Built against Surge's stmlib, never eurorack's own (CMakeLists.txt) |
 | Plaits per-model parameter labels | **GPL-3-or-later** | a table of names copied from Surge XT's `TwistOscillator` into `cpp/graph/PlaitsNode.cpp`. Attributed in the source. Combines because this project is GPL-3-or-later too |
 | **FluidSynth** | **LGPL-2.1-or-later** | SF2/SF3, `third_party/fluidsynth`, linked statically. See the note below -- this is the first LGPL component |
 | **stb_vorbis** | public domain / MIT | `third_party/stb`, one file, the Ogg Vorbis decoder for SF3 samples |
@@ -205,8 +206,9 @@ repository was cloned from, over ssh or https alike.
 | Dexed (msfa) | michiel-dewilde/dexed | asb2m10/dexed | `2e182b3d` (2026-03-15) | 1 commit |
 | FluidSynth | michiel-dewilde/fluidsynth | FluidSynth/fluidsynth | `71e85b2c` (2.6.1, 2026-09-19) | 2 commits |
 | stb (stb_vorbis) | michiel-dewilde/stb | nothings/stb | `2c980bb5` (2026-08-01) | unmodified |
+| eurorack (Rings) | michiel-dewilde/eurorack | pichenettes/eurorack | `f4cfa769` (2026-10-12) | unmodified |
 
-setBfree and stb are forked although nothing in them is changed, because
+setBfree, stb and eurorack are forked although nothing in them is changed, because
 relative submodule urls require every submodule to live under the same owner.
 Their branches sit exactly on the upstream commit.
 

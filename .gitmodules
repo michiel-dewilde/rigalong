@@ -22,3 +22,7 @@
 	path = third_party/stb
 	url = ../stb.git
 	branch = rigalong/main
+[submodule "third_party/eurorack"]
+	path = third_party/eurorack
+	url = ../eurorack.git
+	branch = rigalong/main

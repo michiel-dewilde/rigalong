@@ -4,7 +4,7 @@ import com.rigalong.model.devices.Devices
 
 /**
  * The rack: songs as a simple form can edit them (PLAN.md M2/M3). A rack song
- * has INSTANCES -- its sounds, each an instance of one of six engines, several
+ * has INSTANCES -- its sounds, each an instance of one of the engines, several
  * of one engine if it wants (two sfizz, three Surge XT) -- each behind a MIDI
  * zone and two switchable wires; and live sets that say which instances play,
  * at what level, over which keys, transposed how far.
@@ -42,7 +42,8 @@ enum class RackEngine(val key: String, val nodeType: String, val label: String) 
     SURGE("surge", "Surge XT", "Surge XT"),
     DEXED("dexed", "Dexed", "Dexed"),
     PLAITS("plaits", "Plaits", "Plaits"),
-    FLUID("fluid", "FluidSynth", "FluidSynth");
+    FLUID("fluid", "FluidSynth", "FluidSynth"),
+    RINGS("rings", "Rings", "Rings");
 
     companion object {
         fun ofKey(k: String): RackEngine? = entries.firstOrNull { it.key == k }

@@ -91,11 +91,11 @@ void Rack::build() {
     // by ordinal (MIDI In 0, the engines 1-6, the reverb 7, Audio Out 8,
     // then the zones, the insert effects and the master effect), so
     // anything new goes after what is here.
-    const rigalong::NodeId engines[kEngines] = {idSfizz, idSetBfree, idSurge,
+    const rigalong::NodeId engines[kBuilt] = {idSfizz, idSetBfree, idSurge,
                                                    idDexed, idPlaits, idFluid};
     mIdMidiIn = idMidi;
     mIdReverb = idReverb;
-    for (int i = 0; i < kEngines; ++i) {
+    for (int i = 0; i < kBuilt; ++i) {
         auto z = std::make_unique<rigalong::MidiZoneNode>();
         mZone[i] = z.get();
         const rigalong::NodeId idZone = mGraph.addNode(std::move(z));
@@ -106,7 +106,7 @@ void Rack::build() {
     // one; added after the zones, for the same reason as they were. The
     // switchable wire follows it, so an engine's delay tail goes where the
     // engine's sound goes.
-    for (int i = 0; i < kEngines; ++i) {
+    for (int i = 0; i < kBuilt; ++i) {
         auto fx = std::make_unique<rigalong::FxNode>();
         mFx[i] = fx.get();
         const rigalong::NodeId idFx = mGraph.addNode(std::move(fx));
@@ -114,16 +114,16 @@ void Rack::build() {
         mAudioWire[i] = mGraph.connectSwitchable(idFx, 0, idReverb, 0);
     }
     // The six are instances 0-5.
-    rigalong::Node* nodes[kEngines] = {mSfizz, mSetBfree, mSurge, mDexed, mPlaits, mFluid};
-    const int levels[kEngines] = {rigalong::SfizzNode::kLevel, rigalong::SetBfreeNode::kLevel,
+    rigalong::Node* nodes[kBuilt] = {mSfizz, mSetBfree, mSurge, mDexed, mPlaits, mFluid};
+    const int levels[kBuilt] = {rigalong::SfizzNode::kLevel, rigalong::SetBfreeNode::kLevel,
                                    rigalong::SurgeNode::kLevel, rigalong::DexedNode::kLevel,
                                    rigalong::PlaitsNode::kLevel, rigalong::FluidNode::kLevel};
-    for (int i = 0; i < kEngines; ++i) {
+    for (int i = 0; i < kBuilt; ++i) {
         mInstanceType[i] = i;
         mInstanceNode[i] = nodes[i];
         mInstanceLevelParam[i] = levels[i];
     }
-    mInstanceCount.store(kEngines, std::memory_order_release);
+    mInstanceCount.store(kBuilt, std::memory_order_release);
     // And one on the whole mix, after the room: a song's hall or delay over
     // everything. The seventh Fx node, so the UI finds it by order.
     auto masterFx = std::make_unique<rigalong::FxNode>();
@@ -144,15 +144,16 @@ void Rack::build() {
 }
 
 int Rack::engineNamed(const std::string& name) const {
-    const int count = std::min(instanceCount(), static_cast<int>(kEngines));
-    for (int i = 0; i < count; ++i) {
-        if (name == mInstanceNode[i]->typeName()) return mInstanceType[i];
+    for (int t = 0; t < kEngines; ++t) {
+        if (name == engineName(t)) return t;
     }
     return -1;
 }
 
 const char* Rack::engineName(int type) const {
-    const int count = std::min(instanceCount(), static_cast<int>(kEngines));
+    // The song-only engines have no first instance to ask.
+    if (type == kRings) return rigalong::RingsNode::kTypeName;
+    const int count = std::min(instanceCount(), static_cast<int>(kBuilt));
     for (int i = 0; i < count; ++i) {
         if (mInstanceType[i] == type) return mInstanceNode[i]->typeName();
     }
@@ -370,7 +371,9 @@ int Rack::addInstance(int type, double rate, const std::function<bool(std::strin
         case kSurge:   node = std::make_unique<rigalong::SurgeNode>();   level = rigalong::SurgeNode::kLevel; break;
         case kDexed:   node = std::make_unique<rigalong::DexedNode>();   level = rigalong::DexedNode::kLevel; break;
         case kPlaits:  node = std::make_unique<rigalong::PlaitsNode>();  level = rigalong::PlaitsNode::kLevel; break;
-        default:           node = std::make_unique<rigalong::FluidNode>();   level = rigalong::FluidNode::kLevel; break;
+        case kFluid:   node = std::make_unique<rigalong::FluidNode>();   level = rigalong::FluidNode::kLevel; break;
+        case kRings:   node = std::make_unique<rigalong::RingsNode>();   level = rigalong::RingsNode::kLevel; break;
+        default: return -1;
     }
     node->setParam(level, 0.0f);   // silent until the song gives it a level
     rigalong::Node* raw = node.get();
@@ -433,7 +436,7 @@ void Rack::wireInstance(int i, int type, rigalong::Node* node, rigalong::NodeId 
 
 bool Rack::instanceBusy(int i) const {
     if (i < 0 || i >= instanceCount()) return false;
-    if (i < kEngines) {
+    if (i < kBuilt) {
         switch (i) {
             case kSurge: return mSurgeBusy.load(std::memory_order_relaxed) || (mSurge && !mSurge->ready());
             case kFluid: return mFluidBusy.load(std::memory_order_relaxed);
@@ -465,6 +468,9 @@ std::string Rack::instanceSound(int i) const {
             const int model = static_cast<int>(std::lround(n->getParam(rigalong::PlaitsNode::kEngine)));
             return model >= 0 && model < rigalong::PlaitsNode::kNumEngines ? rigalong::PlaitsNode::engineName(model) : "";
         }
+        case kRings:
+            return rigalong::RingsNode::modelName(
+                    static_cast<int>(std::lround(n->getParam(rigalong::RingsNode::kModel))));
         default: return instancePreset(i);
     }
 }
@@ -519,6 +525,16 @@ void Rack::loadInstancePreset(int i, const std::string& name, int program, const
             for (int k = 0; k < rigalong::PlaitsNode::kNumEngines; ++k) {
                 if (name == rigalong::PlaitsNode::engineName(k)) {
                     n->setParam(rigalong::PlaitsNode::kEngine, static_cast<float>(k));
+                    return;
+                }
+            }
+            return;
+        }
+        case kRings: {
+            // A Rings sound is its model, by name, as a Plaits one is.
+            for (int k = 0; k < rigalong::RingsNode::kNumModels; ++k) {
+                if (name == rigalong::RingsNode::modelName(k)) {
+                    n->setParam(rigalong::RingsNode::kModel, static_cast<float>(k));
                     return;
                 }
             }
