@@ -28,6 +28,13 @@ import com.rigalong.model.devices.Devices
  * whose parameters ("Room size", "Damping", "Width", "Mix") the song may set;
  * those it leaves out keep the reverb's defaults. A song may put an effect on
  * the whole mix: node `mix.fx`, kind `fx.<type>`, between `mix` and `out`.
+ *
+ * AN ENGINE IS ITS NAMES, NEVER ITS PLACE IN THIS LIST (Michiel, 2026-12-01:
+ * "I don't like that the order was important for hashes. Use names."). A song
+ * stores [nodeType]; everything a song is made of is keyed by name, and the
+ * one list in it -- the controls -- is sorted by name. So the order here is
+ * how the editors list instances and nothing more: an engine may go anywhere
+ * in it, and no song changes hash.
  */
 enum class RackEngine(val key: String, val nodeType: String, val label: String) {
     SFIZZ("sfizz", "sfizz", "sfizz"),
@@ -36,8 +43,6 @@ enum class RackEngine(val key: String, val nodeType: String, val label: String) 
     DEXED("dexed", "Dexed", "Dexed"),
     PLAITS("plaits", "Plaits", "Plaits"),
     FLUID("fluid", "FluidSynth", "FluidSynth");
-
-    val rackIndex: Int get() = ordinal
 
     companion object {
         fun ofKey(k: String): RackEngine? = entries.firstOrNull { it.key == k }
@@ -346,12 +351,14 @@ data class RackSong(
                 tempo = ls.tempo)), LiveSet.TYPE)
         }
         // Controls (I6.1): min and max as fractions of the parameter's range; channel 0 is any.
+        // Sorted by NAME, not walked in instance order: that order comes from the engine
+        // list when a song is read back, and it must not reach the hash (see RackEngine).
         val controls = instances.flatMap { inst ->
-            inst.controls.entries.sortedBy { it.key }.map { (param, cc) ->
+            inst.controls.entries.map { (param, cc) ->
                 Control(id = "${inst.id}.$param", label = param, target = "${inst.id}.$param", widget = "knob",
                     midi = MidiBinding(port = "Keys", channel = 0, cc = cc))
             }
-        }
+        }.sortedBy { it.id }
         return Song(nodes = nodes, wires = wires, liveSets = refs, tempo = tempo, controls = controls,
             leadSheet = leadSheet?.let { RefJ.of(it, LEAD_SHEET_TYPE) })
     }
@@ -379,7 +386,8 @@ data class RackSong(
                 val inst = instances[k]
                 instances[k] = inst.copy(controls = inst.controls + (c.target.removePrefix("${inst.id}.") to cc))
             }
-            // Engine order, then the order they were added ("sfizz", "sfizz-2", "sfizz-10").
+            // How the editors list them: engine order, then the order they were added
+            // ("sfizz", "sfizz-2", "sfizz-10"). For the eye only -- nothing stored depends on it.
             instances.sortWith(compareBy({ it.engine.ordinal }, { it.id.substringAfter('-', "1").toIntOrNull() ?: 0 }))
             val liveSets = song.liveSets.map { r ->
                 val ls = store.getTyped<LiveSet>(r.toRef().digest)

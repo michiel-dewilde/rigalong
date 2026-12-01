@@ -300,10 +300,20 @@ class RackTest {
         val c = draft.withControl("setbfree", "Upper 16", 21).withControl("sfizz", "Level", 7)
         assertEquals(mapOf("Upper 16" to 21), c.instance("setbfree")!!.controls)
         val song = c.toObjects(store)
-        assertEquals(listOf("sfizz.Level", "setbfree.Upper 16"), song.controls.map { it.target })
+        // By name, not in the order of the instances.
+        assertEquals(listOf("setbfree.Upper 16", "sfizz.Level"), song.controls.map { it.target })
         assertEquals(c, RackSong.fromObjects(store, song))
         val off = c.withControl("setbfree", "Upper 16", null).withControl("sfizz", "Level", null)
         assertEquals(draft, off)
         assertEquals(store.putTyped(draft.toObjects(store)), store.putTyped(off.toObjects(store)))
+    }
+
+    @Test
+    fun theOrderOfTheInstancesNeverReachesTheHash() {
+        // An engine is its names (RackEngine): where it sits in the engine list, and so
+        // the order a song's instances come back in, must not change what a song hashes to.
+        val c = draft.withControl("setbfree", "Upper 16", 21).withControl("sfizz", "Level", 7)
+        val reversed = c.copy(instances = c.instances.reversed())
+        assertEquals(store.putTyped(c.toObjects(store)), store.putTyped(reversed.toObjects(store)))
     }
 }
