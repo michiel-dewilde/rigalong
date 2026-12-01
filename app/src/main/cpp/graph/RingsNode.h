@@ -102,8 +102,12 @@ public:
     float lastRenderPeak() const override { return mLastPeak; }
 
     // Polyphony. A Part is about 110 kB plus a 64 kB reverb buffer, so memory
-    // is not the limit; CPU is, and it is measured, not assumed.
-    static constexpr int kMaxVoices = 12;
+    // is not the limit; CPU is. MEASURED ON THE TABLET (2026-12-01, STRESS 30,
+    // the worst block): 12 voices cost 1.5-2.1 ms of a 4 ms block on the 48 kHz
+    // speaker path -- about 1.0-1.4 ms of the stage's 2.9 ms, a third to a half,
+    // for one instrument (CHORDS and the strings dearest, then MODAL). Eight is
+    // two thirds of that, and twice what the module itself plays.
+    static constexpr int kMaxVoices = 8;
 
 private:
     // rings::kMaxBlockSize. Not ours to choose: the note filter and the

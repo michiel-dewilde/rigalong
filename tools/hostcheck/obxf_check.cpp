@@ -92,9 +92,13 @@ int main(int argc, char** argv) {
         int readFail = 0, notFinite = 0, silent = 0, loud = 0;
         float maxPeak = 0; std::string loudest;
         std::vector<std::pair<float, std::string>> peaks;
+        // The block that applies a patch, on the render thread: the tablet saw 3.9 ms there.
+        std::vector<std::pair<double, std::string>> applyMs;
         for (const auto& name : names) {
             Rig r;
+            r.seconds(0.05);
             if (!r.node.loadPatchNamed(name)) { ++readFail; std::printf("  READ FAIL %s\n", name.c_str()); continue; }
+            applyMs.emplace_back(r.run(true), name);
             for (int n : {48, 55, 60, 64}) r.on(n, 100);
             r.seconds(1.0);
             for (int n : {48, 55, 60, 64}) r.off(n);
@@ -108,6 +112,11 @@ int main(int argc, char** argv) {
             peaks.emplace_back(p, name);
         }
         std::sort(peaks.begin(), peaks.end());
+        std::sort(applyMs.begin(), applyMs.end());
+        if (!applyMs.empty())
+            std::printf("the block that applies a patch: median %.3f ms, max %.3f ms (%s), then %.3f (%s)\n",
+                        applyMs[applyMs.size() / 2].first, applyMs.back().first, applyMs.back().second.c_str(),
+                        applyMs[applyMs.size() - 2].first, applyMs[applyMs.size() - 2].second.c_str());
         std::printf("read failures %d, non-finite %d, silent %d, over 0 dBFS %d\n", readFail, notFinite, silent, loud);
         if (!peaks.empty())
             std::printf("chord peak: median %.1f dBFS, quietest %.1f (%s), loudest %.1f (%s)\n",

@@ -76,7 +76,7 @@ constexpr float kSilenceFloor = 6e-5f;
 constexpr int kSilentSubBlocksToRetire = 20;   // 20 * 24 / 48000 = 10 ms
 
 // Each Part ends in Rings' own soft limiter at 0.8, so one voice can reach
-// nearly full scale. Twelve of those summed want headroom, and -- as in
+// nearly full scale. Eight of those summed want headroom, and -- as in
 // PlaitsNode -- a fixed scale rather than a divide by the voice count, which
 // would duck the instrument every time a note is added.
 constexpr float kVoiceHeadroom = 0.25f;

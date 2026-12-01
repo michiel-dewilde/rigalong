@@ -874,7 +874,7 @@ so the tablet is about 3-5x faster than this laptop on this kind of code.
 
 | | laptop | tablet (est. /3-5) | tablet (measured) |
 |---|---|---|---|
-| Rings MODAL, 12 voices ringing | 2.5-3.1 ms | 0.5-1.0 ms | -- |
+| Rings MODAL, 12 voices ringing | 2.5-3.1 ms | 0.5-1.0 ms | 1.54 ms max of 4 ms (5n): the calibration was optimistic |
 | Rings SYMPATHETIC STRINGS, 12 | 0.9-2.2 ms | 0.2-0.7 ms | -- |
 | Rings CHORDS, 12 | 0.9-2.0 ms | 0.2-0.7 ms | -- |
 | Rings STRING AND REVERB, 12 | 0.5-1.2 ms | 0.1-0.4 ms | -- |
@@ -900,6 +900,31 @@ four-note chord at velocity 100):
 | OB-Xf (0.5), 493 patches | init -24.1 | -12.0 | -1.0 |
 | amsynth (0.4), 3,482 presets | init -13.1 | -11.4 | -1.8 |
 | Aeolus (0.6; measured at 1.0) | I Principal 8, C4: -19.5 | plenum I+P: -5.1 (at 1.0) | -- |
+
+## 5n. The new engines on the tablet (2026-12-01, app 85ec554 + 8 Rings voices)
+
+Release build, the tablet NOT on the CP-88: the built-in speaker, 48 kHz,
+a **4.000 ms** block (192 frames) -- not the stage's 2.902 ms USB path. Test
+hooks (INSTANCE add/preset/level, NOTE, STRESS 30, PROFILE); the song on
+stage was Michiel's ("My set" / Calypso variants), master lowered to -30 dB
+for the tests and put back to +1.0 dB. `max` is the worst block in the window
+(the moment a 30-note cluster strikes); per stage block ~ x 2/3.
+
+| | max, 4 ms block | `last` | pre-level peak |
+|---|---|---|---|
+| Rings, 12 voices: MODAL / SYMP / INHARM / FM / CHORDS / STR+REV | 1.54 / 1.84 / 0.79 / 0.84 / 2.09 / 1.84 ms | | one note -8.0 dBFS |
+| Rings, **8 voices** (committed) | 1.22 / 1.33 / 0.46 / (3.73 spike) / 1.31 / 0.66 ms | 0.05-0.53 ms | |
+| OB-Xf, Brass/Brass Section Chords, STRESS 30 | 1.55 ms | 1.32 ms | one note -10.5 dBFS |
+| OB-Xf, a patch loaded (5 patches, no notes) | 0.04-0.07 ms | | |
+| OB-Xf, first / second note after a load | 0.23-0.60 ms | | |
+| amsynth, amsynth_factory/Derren 1, STRESS 30 | 0.38 ms | 0.30 ms | one note -0.7 dBFS |
+| Aeolus, I Principal 8 + 5 stops, STRESS 30 | 0.38 ms | 0.25 ms | cluster -0.4 dBFS |
+| **Aeolus organ computed (no cache), tablet** | **1.44 s** | | (laptop 8.9 s) |
+
+Spikes not explained: OB-Xf 3.92 ms in the window that loaded its first patch
+and played a note (not reproduced in 8 loads and 6 first notes), Rings FM
+3.73 ms. The health line went from ringUnder=0 to ringUnder=1 in that period;
+xruns did not move. On this speaker path; to be watched on the stage path.
 
 ## 6. Still open
 
