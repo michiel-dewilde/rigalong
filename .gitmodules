@@ -34,3 +34,11 @@
 	path = third_party/amsynth
 	url = ../amsynth.git
 	branch = rigalong/main
+[submodule "third_party/aeolus"]
+	path = third_party/aeolus
+	url = ../aeolus.git
+	branch = rigalong/main
+[submodule "third_party/aeolus-stops"]
+	path = third_party/aeolus-stops
+	url = ../aeolus-stops.git
+	branch = rigalong/main
