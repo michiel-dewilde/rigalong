@@ -154,6 +154,7 @@ const char* Rack::engineName(int type) const {
     // The song-only engines have no first instance to ask.
     if (type == kRings) return rigalong::RingsNode::kTypeName;
     if (type == kObxf) return rigalong::ObxfNode::kTypeName;
+    if (type == kAmsynth) return rigalong::AmsynthNode::kTypeName;
     const int count = std::min(instanceCount(), static_cast<int>(kBuilt));
     for (int i = 0; i < count; ++i) {
         if (mInstanceType[i] == type) return mInstanceNode[i]->typeName();
@@ -375,6 +376,7 @@ int Rack::addInstance(int type, double rate, const std::function<bool(std::strin
         case kFluid:   node = std::make_unique<rigalong::FluidNode>();   level = rigalong::FluidNode::kLevel; break;
         case kRings:   node = std::make_unique<rigalong::RingsNode>();   level = rigalong::RingsNode::kLevel; break;
         case kObxf:    node = std::make_unique<rigalong::ObxfNode>();    level = rigalong::ObxfNode::kLevel; break;
+        case kAmsynth: node = std::make_unique<rigalong::AmsynthNode>(); level = rigalong::AmsynthNode::kLevel; break;
         default: return -1;
     }
     node->setParam(level, 0.0f);   // silent until the song gives it a level
@@ -458,6 +460,7 @@ std::string Rack::instancePreset(int i) const {
         case kSurge: return static_cast<rigalong::SurgeNode*>(n)->currentPatchName();
         case kFluid: return static_cast<rigalong::FluidNode*>(n)->currentSoundFontName();
         case kObxf: return static_cast<rigalong::ObxfNode*>(n)->currentPatchName();
+        case kAmsynth: return static_cast<rigalong::AmsynthNode*>(n)->currentPresetName();
         default: return {};
     }
 }
@@ -537,6 +540,10 @@ void Rack::loadInstancePreset(int i, const std::string& name, int program, const
             static_cast<rigalong::ObxfNode*>(n)->requestPatchNamed(name);   // remembered until the library is in
             kickObxf(i);
             return;
+        case kAmsynth:
+            static_cast<rigalong::AmsynthNode*>(n)->requestPresetNamed(name);
+            kickAmsynth(i);
+            return;
         case kRings: {
             // A Rings sound is its model, by name, as a Plaits one is.
             for (int k = 0; k < rigalong::RingsNode::kNumModels; ++k) {
@@ -596,20 +603,30 @@ void Rack::loadInstancePreset(int i, const std::string& name, int program, const
     }
 }
 
-void Rack::kickObxf(int i) {
-    auto* o = static_cast<rigalong::ObxfNode*>(instanceNode(i));
-    if (o == nullptr || !o->wantsPatch()) return;
+void Rack::kickLoader(int i, std::function<bool()> wants, std::function<void()> apply) {
+    if (!wants()) return;
     // One loader per instance at a time; a request made while it runs is taken
-    // up by it (applyRequested loops), or, if it arrives after the loop's last
-    // look, by the check after the flag goes down -- as FluidSynth's loader does.
+    // up by it (apply loops until nothing newer waits), or, if it arrives after
+    // the loop's last look, by the check after the flag goes down -- as
+    // FluidSynth's loader does.
     if (mInstanceBusy[i].exchange(true, std::memory_order_acq_rel)) return;
-    if (!runOnBigStack([this, o, i] {
+    if (!runOnBigStack([this, i, wants, apply] {
             for (;;) {
-                o->applyRequested();
+                apply();
                 mInstanceBusy[i].store(false, std::memory_order_release);
-                if (!o->wantsPatch() || mInstanceBusy[i].exchange(true, std::memory_order_acq_rel)) break;
+                if (!wants() || mInstanceBusy[i].exchange(true, std::memory_order_acq_rel)) break;
             }
         })) mInstanceBusy[i].store(false, std::memory_order_release);
+}
+
+void Rack::kickObxf(int i) {
+    auto* o = static_cast<rigalong::ObxfNode*>(instanceNode(i));
+    if (o != nullptr) kickLoader(i, [o] { return o->wantsPatch(); }, [o] { o->applyRequested(); });
+}
+
+void Rack::kickAmsynth(int i) {
+    auto* a = static_cast<rigalong::AmsynthNode*>(instanceNode(i));
+    if (a != nullptr) kickLoader(i, [a] { return a->wantsPreset(); }, [a] { a->applyRequested(); });
 }
 
 void Rack::initObxfAsync(const std::vector<std::string>& dirs) {
@@ -620,6 +637,18 @@ void Rack::initObxfAsync(const std::vector<std::string>& dirs) {
             if (mInstanceType[i] != kObxf) continue;
             static_cast<rigalong::ObxfNode*>(mInstanceNode[i])->libraryChanged();
             kickObxf(i);
+        }
+    });
+}
+
+void Rack::initAmsynthAsync(const std::vector<std::string>& dirs) {
+    runOnBigStack([this, dirs] {
+        rigalong::amsynth::scanBanks(dirs);
+        LOGI("amsynth: %zu presets", rigalong::amsynth::presetNames().size());
+        for (int i = 0; i < instanceCount(); ++i) {
+            if (mInstanceType[i] != kAmsynth) continue;
+            static_cast<rigalong::AmsynthNode*>(mInstanceNode[i])->libraryChanged();
+            kickAmsynth(i);
         }
     });
 }
@@ -790,6 +819,7 @@ void Rack::resetProfiles() {
     for (int i = 0; i < instanceCount(); ++i) {
         if (mInstanceType[i] == kRings) static_cast<rigalong::RingsNode*>(mInstanceNode[i])->resetProfile();
         if (mInstanceType[i] == kObxf) static_cast<rigalong::ObxfNode*>(mInstanceNode[i])->resetProfile();
+        if (mInstanceType[i] == kAmsynth) static_cast<rigalong::AmsynthNode*>(mInstanceNode[i])->resetProfile();
     }
     if (mFluid != nullptr) mFluid->resetProfile();
     if (mSetBfree != nullptr) mSetBfree->resetProfile();

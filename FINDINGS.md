@@ -608,6 +608,97 @@ lists the directory, finds nothing, and says so as though the folder were empty.
 **Cost: 0.427 ms per 128-frame block at 30 notes**, peak 2.083 ms, and
 **0.013 ms idle** — no skip needed, because it stops at its own voice count.
 
+## 5g. Engines that exist only in a song (2026-12-01)
+
+**The six engines are built at start; every engine added since exists only
+as a song's instance.** `Rack::kBuilt` (6) is what `build()` makes; Rings,
+OB-Xf and amsynth are created by `addInstance` when a song has one, so a song
+without them costs nothing for them: no memory, no start-up load. A
+song-only engine has no first instance to ask its name of, so engines are
+named from a table (`Rack::engineName`), and its content library is the
+class's, not an instance's (`obxf::scanPatches`, `amsynth::scanBanks`).
+
+**An engine is its names, never its place in a list** (Michiel: "I don't
+like that the order was important for hashes. Use names."). The one list in
+a song, its controls, is sorted by name; `RackEngine`'s order is the
+editors' list order and nothing else.
+
+**A slow content load and a song's own values: apply the content first.**
+OB-Xf and amsynth load a patch on a loader and hand it over in a single
+slot (empty / writing / waiting / reading). The loader marks it waiting
+BEFORE it clears busy; the render thread applies a waiting patch BEFORE it
+drains the parameter queue. EngineRack sends a song's values once the
+instance is not busy, so they always land on top. One loader per instance
+(`Rack::kickLoader`): the latest request wins, and one arriving during a
+load is taken up after it.
+
+**Check a node on the laptop before the tablet.** `tools/hostcheck/run.sh`
+(WSL) plays a node as the graph would and measures pitch, tails, level and
+cost, and plays every bundled patch looking for NaN, silence and overs.
+Two things it needs to tell the truth: denormals flushed as on the device's
+audio thread (without that a decaying resonator measured 5x too slow), and
+the sources mirrored to WSL's own disk (compiling over /mnt/c took >10 min).
+Laptop cost is only a guide: PlaitsNode under STRESS 30 is 0.43-0.76 ms on
+the i7-8550U against 0.140 ms on the tablet, so the tablet is ~3-5x faster.
+
+## 5h. Rings (Mutable Instruments)
+
+**It builds against Surge's stmlib.** Surge's eurorack copy has no rings/,
+so it comes from pichenettes/eurorack -- but that repository's own stmlib is
+never checked out or compiled: Surge's is upstream's with float-literal
+suffixes and one clamp moved, and Rings calls nothing newer. Surge's
+eurorack directory goes FIRST on the include path. Compare such copies with
+`diff --strip-trailing-cr`; without it every file "differs".
+
+**The module has no gate, no note-off and no velocity; the keyboard needs
+all three.** One `rings::Part` per voice, each at polyphony 1 (all 60
+modes, `64 / polyphony - 4`). Release by DAMPING alone fails the
+sympathetic strings, whose damping is `0.7 + damping * 0.27` -- they rang
+6 s after a key-up -- so a released voice gets the lower DAMPING and a fade.
+Velocity scales the voice (the resonators are linear) and opens BRIGHTNESS.
+The key goes in as the TONIC with the note at 0, so the sympathetic strings
+and the chords are built on it. 48 kHz inside, one resampler for the mix.
+
+**MODAL is the expensive model**: 60 band-pass filters per voice per
+sample. 12 ringing voices are 3.1 ms per block on the laptop, ~0.5-1.0 ms on
+the tablet by the Plaits calibration -- to be measured there.
+
+## 5i. OB-Xf, without JUCE
+
+**A header-only engine inside a JUCE plugin can be built with a shim.**
+OB-Xf's engine names a dozen JUCE things (MathConstants, jlimit, ByteOrder,
+Random, String, XmlElement, AbstractFifo, FastMath sin); `obxf/shim` has
+them, first on the path of the one file that includes the engine. Three
+more stand-ins are found before OB-Xf's own: Utils.h (the engine takes one
+function, getPitch, from the plugin's), ParameterList.h (walked by an
+unused Program class) and SynthParam.h (the streaming names only,
+generated). Missing std headers JUCE drags in (iostream, unordered_set) go
+in the shim. JUCE's own Random algorithm, so the voices' "slop" is the
+plugin's.
+
+**A table built from builder calls has to be replayed in order.**
+tools/gen_obxf_params.py reads ParameterList.h: asPercent and
+asSemitoneRange reset the default, withRange clamps it against the range it
+replaces, and three helper functions start some chains. Read naively, every
+pan came out 0 instead of centre.
+
+**Two copies of a header-only library: compare the headers actually
+included.** OB-Xf pins sst-basic-blocks 7 commits ahead of Surge's; the two
+headers its engine includes are identical at both, so it builds against
+Surge's and the binary keeps one copy.
+
+**Patch levels differ by engine; measure all of them.** OB-Xf: 0.5
+headroom (a chord's median -5.9 -> -12 dBFS, 19 of 493 over 0 before);
+amsynth: 0.4 (median -3.5 -> -11.4, 209 of 3,482 over 0 before).
+
+## 5j. amsynth, its DSP alone
+
+**Build the voice allocator, not the synthesizer.** amsynth's Synthesizer
+brings a PresetController that finds folders through $HOME/XDG and writes a
+default bank. VoiceAllocationUnit is the whole engine and takes parameters
+from an amsynth Preset it observes, so the node owns one and reads .bank
+files itself. Ten files and freeverb. Process() takes at most 64 frames.
+
 ## 6. Instrument content
 
 **Instruments are content, not code.** They live outside the APK under

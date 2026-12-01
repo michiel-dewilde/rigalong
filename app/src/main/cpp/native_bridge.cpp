@@ -452,6 +452,38 @@ Java_com_rigalong_NativeBridge_nativeObxfPatchNames(JNIEnv* env, jobject) {
     return out;
 }
 
+// --------------------------------------------------------------- amsynth
+//
+// As OB-Xf's: the bank library is the class's, presets by "Bank/Preset".
+
+JNIEXPORT void JNICALL
+Java_com_rigalong_NativeBridge_nativeInitAmsynth(JNIEnv* env, jobject, jobjectArray dirs) {
+    std::vector<std::string> paths;
+    const jsize n = env->GetArrayLength(dirs);
+    for (jsize i = 0; i < n; ++i) {
+        auto s = reinterpret_cast<jstring>(env->GetObjectArrayElement(dirs, i));
+        if (const char* c = s ? env->GetStringUTFChars(s, nullptr) : nullptr) {
+            paths.emplace_back(c);
+            env->ReleaseStringUTFChars(s, c);
+        }
+        if (s) env->DeleteLocalRef(s);
+    }
+    engine().rack().initAmsynthAsync(paths);
+}
+
+JNIEXPORT jobjectArray JNICALL
+Java_com_rigalong_NativeBridge_nativeAmsynthPresetNames(JNIEnv* env, jobject) {
+    const auto names = rigalong::amsynth::presetNames();
+    jobjectArray out = env->NewObjectArray(static_cast<jsize>(names.size()),
+                                           env->FindClass("java/lang/String"), nullptr);
+    for (size_t i = 0; out != nullptr && i < names.size(); ++i) {
+        jstring s = env->NewStringUTF(names[i].c_str());
+        env->SetObjectArrayElement(out, static_cast<jsize>(i), s);
+        env->DeleteLocalRef(s);
+    }
+    return out;
+}
+
 // ------------------------------------------------------------- fluidsynth
 //
 // A SoundFont is content, like an SFZ instrument: it lives outside the APK and

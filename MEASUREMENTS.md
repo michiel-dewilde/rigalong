@@ -858,6 +858,45 @@ What has NOT been compared, and is where to go next: the actual sequence of
 submitted packet sizes on the wire, rigalong against usbhost, over the moments
 around a latch.
 
+## 5m. Rings, OB-Xf, amsynth -- on the laptop only (2026-12-01)
+
+**Not the tablet.** `tools/hostcheck/run.sh` under WSL on the ZBook's
+i7-8550U, g++ 13 -O2, denormals flushed, 44100 Hz, 128-frame blocks. The
+tablet rows are to be filled by PROFILE on the device.
+
+Calibration -- PlaitsNode under STRESS 30 (16 voices held, model 0):
+
+| | laptop | tablet (5e) |
+|---|---|---|
+| Plaits, STRESS 30 | 0.43-0.76 ms | 0.140 ms |
+
+so the tablet is about 3-5x faster than this laptop on this kind of code.
+
+| | laptop | tablet (est. /3-5) | tablet (measured) |
+|---|---|---|---|
+| Rings MODAL, 12 voices ringing | 2.5-3.1 ms | 0.5-1.0 ms | -- |
+| Rings SYMPATHETIC STRINGS, 12 | 0.9-2.2 ms | 0.2-0.7 ms | -- |
+| Rings CHORDS, 12 | 0.9-2.0 ms | 0.2-0.7 ms | -- |
+| Rings STRING AND REVERB, 12 | 0.5-1.2 ms | 0.1-0.4 ms | -- |
+| Rings INHARMONIC STRING, 12 | 0.4-0.7 ms | 0.1-0.2 ms | -- |
+| Rings FM VOICE, 12 | 0.23-0.41 ms | <0.1 ms | -- |
+| Rings idle | 0.0001 ms | | -- |
+| OB-Xf init sound, 8 voices | 0.093 ms | ~0.02-0.03 ms | -- |
+| OB-Xf idle | 0.008 ms | | -- |
+| amsynth init sound, 10 keys | 0.16 ms | ~0.03-0.05 ms | -- |
+| amsynth idle (freeverb runs) | 0.031 ms | | -- |
+
+(Two ranges for Rings: two runs, the laptop's own jitter.)
+
+Levels at each node's output, after its fixed headroom (one note / a
+four-note chord at velocity 100):
+
+| | one note | chord, median | chord, loudest |
+|---|---|---|---|
+| Rings (0.25), per model | -18 .. -26 dBFS | -8.7 .. -21 | 10 notes at 127, MODAL: +2.4 |
+| OB-Xf (0.5), 493 patches | init -24.1 | -12.0 | -1.0 |
+| amsynth (0.4), 3,482 presets | init -13.1 | -11.4 | -1.8 |
+
 ## 6. Still open
 
 | Question | Status |

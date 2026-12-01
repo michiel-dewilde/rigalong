@@ -30,3 +30,7 @@
 	path = third_party/obxf
 	url = ../OB-Xf.git
 	branch = rigalong/main
+[submodule "third_party/amsynth"]
+	path = third_party/amsynth
+	url = ../amsynth.git
+	branch = rigalong/main

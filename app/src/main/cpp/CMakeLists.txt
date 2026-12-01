@@ -230,6 +230,37 @@ target_compile_features(obxf PRIVATE cxx_std_20)
 set_target_properties(obxf PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_options(obxf PRIVATE -w $<$<CONFIG:Release>:-O3>)
 
+# --------------------------------------------------------------- amsynth
+# amsynth (Nick Dowell, GPL-2-or-later -- every file says "or (at your option)
+# any later version", so it combines with GPL-3). ONLY ITS DSP: the voice
+# allocator and what it renders with, plus freeverb (public domain). Not its
+# Synthesizer, PresetController, Configuration or filesystem code, which find
+# their folders through $HOME/XDG and write a default bank on first use;
+# AmsynthNode owns a Preset the voice allocator observes and reads banks
+# itself. config.h, MTS-ESP and gettext stay off (their guards are undefined),
+# and MidiController.h is needed only for the interface it declares.
+set(AMSYNTH_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/amsynth)
+
+add_library(amsynth STATIC
+        ${AMSYNTH_DIR}/src/core/synth/VoiceAllocationUnit.cpp
+        ${AMSYNTH_DIR}/src/core/synth/VoiceBoard.cpp
+        ${AMSYNTH_DIR}/src/core/synth/Oscillator.cpp
+        ${AMSYNTH_DIR}/src/core/synth/LowPassFilter.cpp
+        ${AMSYNTH_DIR}/src/core/synth/ADSR.cpp
+        ${AMSYNTH_DIR}/src/core/synth/Distortion.cpp
+        ${AMSYNTH_DIR}/src/core/synth/SoftLimiter.cpp
+        ${AMSYNTH_DIR}/src/core/synth/TuningMap.cpp
+        ${AMSYNTH_DIR}/src/core/synth/Parameter.cpp
+        ${AMSYNTH_DIR}/src/core/synth/Preset.cpp
+        ${AMSYNTH_DIR}/external/freeverb/revmodel.cpp
+        ${AMSYNTH_DIR}/external/freeverb/allpass.cpp
+        ${AMSYNTH_DIR}/external/freeverb/comb.cpp)
+target_include_directories(amsynth PUBLIC
+        ${AMSYNTH_DIR}/src
+        ${AMSYNTH_DIR}/external)
+set_target_properties(amsynth PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_options(amsynth PRIVATE -w $<$<CONFIG:Release>:-O3>)
+
 
 # ------------------------------------------------------------- fluidsynth
 # SF2 and SF3 SoundFonts (LGPL-2.1). Asked for by name, and the format that
@@ -329,6 +360,7 @@ add_library(rigalong SHARED
         graph/PlaitsNode.cpp
         graph/RingsNode.cpp
         graph/ObxfNode.cpp
+        graph/AmsynthNode.cpp
         graph/FluidNode.cpp
         graph/FxNode.cpp)
 
@@ -366,6 +398,7 @@ target_link_libraries(rigalong
         msfa
         rings
         obxf
+        amsynth
         libfluidsynth
         fluidglue      # AFTER libfluidsynth -- see above
         surge::surge-common

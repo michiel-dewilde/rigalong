@@ -17,6 +17,7 @@
 #include "graph/PlaitsNode.h"
 #include "graph/RingsNode.h"
 #include "graph/ObxfNode.h"
+#include "graph/AmsynthNode.h"
 #include "graph/FluidNode.h"
 #include "graph/Nodes.h"
 #include "graph/FxNode.h"
@@ -47,7 +48,7 @@ public:
     // start-up load (LOG 2026-12-01). The app names engines, never numbers
     // them (nativeAddInstance takes Node::typeName), so the order here is the
     // rack's own business.
-    enum Engine { kSfizz, kSetBfree, kSurge, kDexed, kPlaits, kFluid, kRings, kObxf, kEngines };
+    enum Engine { kSfizz, kSetBfree, kSurge, kDexed, kPlaits, kFluid, kRings, kObxf, kAmsynth, kEngines };
     static constexpr int kBuilt = kFluid + 1;
     static constexpr int kMaxInstances = 24;
 
@@ -128,6 +129,8 @@ public:
     // OB-Xf instance yet), then gives every OB-Xf instance the patch it was
     // asked for before the library was there. On a loader.
     void initObxfAsync(const std::vector<std::string>& dirs);
+    // The same for amsynth's banks.
+    void initAmsynthAsync(const std::vector<std::string>& dirs);
     void loadSoundFontNamedAsync(const std::string& name);
 
     // Queues an SFZ load for the first sfizz. Returns immediately: parsing an
@@ -153,9 +156,12 @@ public:
     void logProfile();
 
 private:
-    // Instance i (an OB-Xf) loads what it was asked for, on a loader; the
-    // latest request wins, and one arriving during a load is not lost.
+    // Instance i (an OB-Xf or an amsynth) loads what it was asked for, on a
+    // loader; the latest request wins, and one arriving during a load is not
+    // lost. `wants` and `apply` are the node's own.
+    void kickLoader(int i, std::function<bool()> wants, std::function<void()> apply);
     void kickObxf(int i);
+    void kickAmsynth(int i);
     void wireInstance(int i, int type, rigalong::Node* node, rigalong::NodeId idNode, int levelParam);
 
     rigalong::Graph mGraph;

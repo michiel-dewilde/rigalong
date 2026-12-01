@@ -298,8 +298,52 @@ val packObxfPatches = tasks.register<PackObxfPatches>("packObxfPatches") {
     outputDir.set(layout.buildDirectory.dir("generated/obxf-assets"))
 }
 
+// ------------------------------------------------------------- amsynth's banks
+//
+// The 28 banks amsynth ships (data/banks, 3,482 presets; GPL-2-or-later with
+// the rest of amsynth, per its own debian/copyright), as one zip, unpacked by
+// EngineContent.startAmsynth like OB-Xf's patches.
+abstract class PackAmsynthBanks : DefaultTask() {
+    @get:InputFiles
+    abstract val banks: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun pack() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        out.mkdirs()
+        val base = banks.files.firstOrNull { it.isDirectory }
+        if (base == null) {
+            logger.lifecycle("amsynth: no banks -- run tools/init_deps.sh")
+            return
+        }
+        var count = 0
+        ZipOutputStream(File(out, "amsynth-banks.zip").outputStream().buffered()).use { zip ->
+            for (f in base.listFiles { f -> f.isFile && f.extension == "bank" }.orEmpty().sortedBy { it.name }) {
+                val e = ZipEntry(f.name)
+                e.time = 0L
+                zip.putNextEntry(e)
+                f.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+                count++
+            }
+        }
+        logger.lifecycle("amsynth: packed $count banks")
+    }
+}
+
+val packAmsynthBanks = tasks.register<PackAmsynthBanks>("packAmsynthBanks") {
+    description = "Pack amsynth's factory banks into one generated asset."
+    banks.from(file("../third_party/amsynth/data/banks"))
+    outputDir.set(layout.buildDirectory.dir("generated/amsynth-assets"))
+}
+
 androidComponents {
     onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(packAmsynthBanks) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(unpackDx7Banks) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(packSurgeFactory) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(packObxfPatches) { it.outputDir }

@@ -150,6 +150,11 @@ object NativeBridge {
     external fun nativeInitObxf(dirs: Array<String>)
     external fun nativeObxfPatchNames(): Array<String>
 
+    // --- amsynth -------------------------------------------------------------
+    // As OB-Xf's: every preset of every .bank under [dirs], by "Bank/Preset".
+    external fun nativeInitAmsynth(dirs: Array<String>)
+    external fun nativeAmsynthPresetNames(): Array<String>
+
     // ----------------------------------------------------------- fluidsynth
     //
     // SF2 and SF3 SoundFonts. Fonts live beside the instrument library, not in

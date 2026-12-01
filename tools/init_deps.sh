@@ -82,7 +82,9 @@ update "$ROOT/third_party/surge" --recursive libs/sst/sst-plugininfra
 # against Surge's (see the `rings` target in app/src/main/cpp/CMakeLists.txt).
 # Nor obxf: its eleven are JUCE and the plugin's, plus sst-basic-blocks and simde,
 # which the engine takes from Surge's checkout instead (the `obxf` target).
-# setBfree, dexed, fluidsynth, stb, eurorack and obxf need none: dexed carries JUCE, MTS-ESP,
+# Nor amsynth: its JUCE, MTS-ESP and the rest are the plugin's and the
+# standalone's; the DSP built here needs only its own src/ and freeverb.
+# setBfree, dexed, fluidsynth, stb, eurorack, obxf and amsynth need none: dexed carries JUCE, MTS-ESP,
 # the VST3 SDK and the CLAP extensions, every one of them for the plugin and
 # none for the msfa engine, which is the only part compiled here.
 echo "sfizz:"

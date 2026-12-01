@@ -15,13 +15,14 @@ class EngineContent(private val context: Context, private val prefs: SharedPrefe
     private val assets get() = context.assets
     private fun getExternalFilesDir(type: String?) = context.getExternalFilesDir(type)
 
-    /** Every engine's content, once per process: the first instrument, then Surge XT, Dexed, FluidSynth and OB-Xf. */
+    /** Every engine's content, once per process: the first instrument, then Surge XT, Dexed, FluidSynth, OB-Xf and amsynth. */
     fun start() {
         loadFirstInstrument()
         startSurge()
         startDexed()
         startFluid()
         startObxf()
+        startAmsynth()
     }
 
     /**
@@ -46,9 +47,32 @@ class EngineContent(private val context: Context, private val prefs: SharedPrefe
         }, "obxf-patches").start()
     }
 
-    private fun installObxfPatches(dir: java.io.File) {
-        val version = runCatching { assets.openFd(OBXF_ZIP).use { it.length.toString() } }.getOrNull()
-            ?: runCatching { assets.open(OBXF_ZIP).use { it.available().toString() } }.getOrNull()
+    /**
+     * amsynth's banks, as OB-Xf's patches: the 28 it ships from the APK's zip
+     * into the app's own storage, and the external `amsynth/` folder for .bank
+     * files of the player's own, searched first.
+     */
+    private fun startAmsynth() {
+        val factory = java.io.File(filesDir, "amsynth")
+        val external = java.io.File(getExternalFilesDir(null), "amsynth").apply { mkdirs() }
+        Thread({
+            runCatching { unpackZipAsset(AMSYNTH_ZIP, factory) }
+                .onFailure { android.util.Log.e("rigalong-ui", "amsynth's banks were not unpacked: $it") }
+            NativeBridge.nativeInitAmsynth(arrayOf(external.absolutePath, factory.absolutePath))
+        }, "amsynth-banks").start()
+    }
+
+    private fun installObxfPatches(dir: java.io.File) = unpackZipAsset(OBXF_ZIP, dir)
+
+    /**
+     * Unpacks the APK's [zip] into [dir] -- the app's own folder for that
+     * engine -- unless the set there is already that one: the zip's length,
+     * kept in [OBXF_MARK] inside the folder, says which it is. Replaced whole,
+     * so what a newer set dropped goes with it.
+     */
+    private fun unpackZipAsset(zip: String, dir: java.io.File) {
+        val version = runCatching { assets.openFd(zip).use { it.length.toString() } }.getOrNull()
+            ?: runCatching { assets.open(zip).use { it.available().toString() } }.getOrNull()
             ?: return
         val mark = java.io.File(dir, OBXF_MARK)
         if (mark.exists() && mark.readText().trim() == version) return
@@ -57,7 +81,7 @@ class EngineContent(private val context: Context, private val prefs: SharedPrefe
         dir.mkdirs()
         val base = dir.canonicalFile
         var count = 0
-        java.util.zip.ZipInputStream(assets.open(OBXF_ZIP).buffered()).use { zip ->
+        java.util.zip.ZipInputStream(assets.open(zip).buffered()).use { zip ->
             while (true) {
                 val e = zip.nextEntry ?: break
                 val out = java.io.File(base, e.name).canonicalFile
@@ -69,7 +93,7 @@ class EngineContent(private val context: Context, private val prefs: SharedPrefe
             }
         }
         mark.writeText(version)
-        android.util.Log.i("rigalong-ui", "OB-Xf's patches unpacked: $count")
+        android.util.Log.i("rigalong-ui", "$zip unpacked: $count files")
     }
 
     /**
@@ -430,5 +454,7 @@ private const val SURGE_ZIP = "surge-xt-core.zip"
 private const val SURGE_MARK = ".rigalong-factory"
 /** OB-Xf's patches as the APK carries them (app/build.gradle.kts, packObxfPatches). */
 private const val OBXF_ZIP = "obxf-patches.zip"
-/** In the app's OB-Xf folder: which zip (by its length) was unpacked there. */
+/** In the app's OB-Xf (or amsynth) folder: which zip (by its length) was unpacked there. */
 private const val OBXF_MARK = ".rigalong-set"
+/** amsynth's banks as the APK carries them (app/build.gradle.kts, packAmsynthBanks). */
+private const val AMSYNTH_ZIP = "amsynth-banks.zip"

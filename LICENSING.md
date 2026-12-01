@@ -81,6 +81,8 @@ instantiate/init/render sequence, which is what `HammondNode` follows.
 | **Rings** (Mutable Instruments) | MIT | the resonator, `third_party/eurorack` (rings/ only), linked as the `rings` target. Built against Surge's stmlib, never eurorack's own (CMakeLists.txt) |
 | **OB-Xf** (Surge Synth Team) | **GPL-3.0-or-later** | the Oberheim-style polysynth, `third_party/obxf`, its header-only engine compiled in one file of ours (`obxf/ObxfEngine.cpp`, the `obxf` target). The open continuation of OB-Xd (discoDSP, after 2DaT's Obxd); discoDSP's OB-Xd itself has since gone freeware and closed (its repository is now a README pointing at Retromulator). No JUCE: a shim of ours (`obxf/shim`) supplies the few pieces the engine names. `obxf/ObxfParams.inc` and `obxf/shim/SynthParam.h` are GENERATED from OB-Xf's sources by `tools/gen_obxf_params.py` (names, defaults, setters, copied) and `shim/Utils.h` copies one function, `getPitch` -- all GPL-3, as this project is |
 | OB-Xf's 493 factory patches | (OB-Xf's) | shipped in the APK as one zip packed at build time from `third_party/obxf/assets/installer/.../Patches`, at the pinned revision -- like the DX7 cartridges, what OB-Xf ships, from its own tree |
+| **amsynth** (Nick Dowell) | **GPL-2.0-or-later** | the two-oscillator analogue-modelling synth, `third_party/amsynth`, its DSP only (the `amsynth` target: the voice allocator and what it renders with). Every core file says "or (at your option) any later version" -- checked in all of `src/core/synth` -- so it combines with GPL-3. Its freeverb is public domain |
+| amsynth's 28 banks (3,482 presets) | GPL-2.0-or-later | `data/banks`, under amsynth's own `debian/copyright` `Files: *` stanza; in the APK as one zip packed at build time from the submodule |
 | Plaits per-model parameter labels | **GPL-3-or-later** | a table of names copied from Surge XT's `TwistOscillator` into `cpp/graph/PlaitsNode.cpp`. Attributed in the source. Combines because this project is GPL-3-or-later too |
 | **FluidSynth** | **LGPL-2.1-or-later** | SF2/SF3, `third_party/fluidsynth`, linked statically. See the note below -- this is the first LGPL component |
 | **stb_vorbis** | public domain / MIT | `third_party/stb`, one file, the Ogg Vorbis decoder for SF3 samples |
@@ -210,8 +212,9 @@ repository was cloned from, over ssh or https alike.
 | stb (stb_vorbis) | michiel-dewilde/stb | nothings/stb | `2c980bb5` (2026-08-01) | unmodified |
 | eurorack (Rings) | michiel-dewilde/eurorack | pichenettes/eurorack | `f4cfa769` (2026-10-12) | unmodified |
 | OB-Xf | michiel-dewilde/OB-Xf | surge-synthesizer/OB-Xf | `7a5a548c` (2026-11-28) | unmodified |
+| amsynth | michiel-dewilde/amsynth | amsynth/amsynth | `e9807829` (2026-11-21) | unmodified |
 
-setBfree, stb, eurorack and OB-Xf are forked although nothing in them is changed, because
+setBfree, stb, eurorack, OB-Xf and amsynth are forked although nothing in them is changed, because
 relative submodule urls require every submodule to live under the same owner.
 Their branches sit exactly on the upstream commit.
 
