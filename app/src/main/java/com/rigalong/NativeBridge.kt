@@ -99,6 +99,8 @@ object NativeBridge {
 
     /** setBfree, the tonewheel organ: the names of its programmes. */
     external fun nativeSetBfreePresetNames(): Array<String>
+    /** setBfree's own program files, in order (the first of a name wins); read in the background. */
+    external fun nativeLoadSetBfreePrograms(files: Array<String>)
 
     // ------------------------------------------------------------- surge xt
     //
@@ -156,9 +158,11 @@ object NativeBridge {
     external fun nativeAmsynthPresetNames(): Array<String>
 
     // --- Aeolus --------------------------------------------------------------
-    // Where the stops are and where computed waves are kept. One instrument;
-    // its sound is its stops, which are parameters.
+    // Where the stops are and where computed waves are kept. An Aeolus sound
+    // is an instrument and its stops, which are parameters.
     external fun nativeInitAeolus(stops: String, waves: String)
+    /** The instruments the stops define ("Aeolus", "Aeolus1", "Aeolus2"): an Aeolus sound's preset. */
+    external fun nativeAeolusInstrumentNames(): Array<String>
 
     // ----------------------------------------------------------- fluidsynth
     //

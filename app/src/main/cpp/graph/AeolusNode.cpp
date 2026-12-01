@@ -97,6 +97,17 @@ void AeolusNode::prepare(double sampleRate, int maxFrames) {
 
 // -------------------------------------------------------------- the builder
 
+bool AeolusNode::setInstrument(const char* name) {
+    const int i = aeolus::instrumentIndex(name);
+    if (i < 0) return false;
+    if (mWantInstrument.exchange(i, std::memory_order_acq_rel) != i) requestBuild();
+    return true;
+}
+
+const char* AeolusNode::instrumentName() const {
+    return aeolus::instrumentName(mWantInstrument.load(std::memory_order_acquire));
+}
+
 void AeolusNode::requestBuild() {
     if (mWantRate.load(std::memory_order_acquire) <= 0.0) return;   // not prepared yet
     std::lock_guard<std::mutex> lock(mBuildLock);
@@ -108,18 +119,20 @@ void AeolusNode::requestBuild() {
 void AeolusNode::builder() {
     for (;;) {
         const double rate = mWantRate.load(std::memory_order_acquire);
+        const int instrument = mWantInstrument.load(std::memory_order_acquire);
         if (mStop.load(std::memory_order_acquire)) break;
-        if (rate != mBuiltRate && aeolus::foldersSet()) {
+        if ((rate != mBuiltRate || instrument != mBuiltInstrument) && aeolus::foldersSet()) {
             const double t0 = nowSec();
             std::string error;
-            auto organ = aeolus::Organ::build(static_cast<float>(rate), &error);
+            auto organ = aeolus::Organ::build(instrument, static_cast<float>(rate), &error);
             if (organ) {
                 mBuiltRate = rate;
+                mBuiltInstrument = instrument;
                 // The one the last hand-over retired goes BEFORE this one is
                 // offered, so the render thread always finds mRetired empty.
                 delete mRetired.exchange(nullptr, std::memory_order_acq_rel);
                 delete mPending.exchange(organ.release(), std::memory_order_acq_rel);   // one never taken
-                LOGI("organ built at %.0f Hz in %.2f s", rate, nowSec() - t0);
+                LOGI("organ %s built at %.0f Hz in %.2f s", aeolus::instrumentName(instrument), rate, nowSec() - t0);
             } else {
                 LOGI("organ not built: %s", error.c_str());
             }
@@ -127,8 +140,9 @@ void AeolusNode::builder() {
         delete mRetired.exchange(nullptr, std::memory_order_acq_rel);
         mBuilding.store(false, std::memory_order_release);
         // Asked for another rate (or the folders came) while building? Go again.
-        const bool again = mWantRate.load(std::memory_order_acquire) != mBuiltRate && aeolus::foldersSet() &&
-                           !mStop.load(std::memory_order_acquire);
+        const bool again = (mWantRate.load(std::memory_order_acquire) != mBuiltRate ||
+                            mWantInstrument.load(std::memory_order_acquire) != mBuiltInstrument) &&
+                           aeolus::foldersSet() && !mStop.load(std::memory_order_acquire);
         if (!again || mBuilding.exchange(true, std::memory_order_acq_rel)) break;
     }
 }

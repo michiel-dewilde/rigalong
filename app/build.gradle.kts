@@ -385,8 +385,78 @@ val packAeolusStops = tasks.register<PackAeolusStops>("packAeolusStops") {
     outputDir.set(layout.buildDirectory.dir("generated/aeolus-assets"))
 }
 
+// ------------------------------------------------------ FluidSynth's own font
+//
+// The SoundFont FluidSynth ships (third_party/fluidsynth/sf2): Vintage Dreams
+// Waves v2, Ian Wilson, freeware -- redistributable unaltered and with its
+// copyright notice, so the original .sf2 (not the .sf3, a conversion) and the
+// notice, renamed to sit beside it. Seeded by EngineContent.startFluid.
+abstract class CopyFluidFactory : DefaultTask() {
+    @get:InputFiles
+    abstract val sf2: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        val base = sf2.files.firstOrNull { it.isDirectory }
+        fs.sync {
+            into(outputDir.dir("soundfonts"))
+            if (base != null) {
+                from(File(base, "VintageDreamsWaves-v2.sf2"))
+                from(File(base, "COPYRIGHT.txt")) { rename { "VintageDreamsWaves-v2 COPYRIGHT.txt" } }
+            }
+        }
+        logger.lifecycle(if (base == null) "FluidSynth: no font -- run tools/init_deps.sh" else "FluidSynth: its own font copied")
+    }
+}
+
+val copyFluidFactory = tasks.register<CopyFluidFactory>("copyFluidFactory") {
+    description = "Copy FluidSynth's own SoundFont and its notice into generated assets."
+    sf2.from(file("../third_party/fluidsynth/sf2"))
+    outputDir.set(layout.buildDirectory.dir("generated/fluid-assets"))
+}
+
+// ------------------------------------------------------- setBfree's programs
+//
+// setBfree's own program files (pgm/default.pgm, pgm/popular.pgm; GPL-2-or-later
+// with setBfree), read on the device by setBfree's own parser and offered as
+// presets after our nine registrations (SetBfreeNode::loadPrograms).
+abstract class CopySetBfreePrograms : DefaultTask() {
+    @get:InputFiles
+    abstract val pgm: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        val base = pgm.files.firstOrNull { it.isDirectory }
+        fs.sync {
+            into(outputDir.dir("setbfree"))
+            if (base != null) from(File(base, "default.pgm"), File(base, "popular.pgm"))
+        }
+        logger.lifecycle(if (base == null) "setBfree: no programs -- run tools/init_deps.sh" else "setBfree: its programs copied")
+    }
+}
+
+val copySetBfreePrograms = tasks.register<CopySetBfreePrograms>("copySetBfreePrograms") {
+    description = "Copy setBfree's own program files into generated assets."
+    pgm.from(file("../third_party/setbfree/pgm"))
+    outputDir.set(layout.buildDirectory.dir("generated/setbfree-assets"))
+}
+
 androidComponents {
     onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copySetBfreePrograms) { it.outputDir }
+        variant.sources.assets?.addGeneratedSourceDirectory(copyFluidFactory) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(packAeolusStops) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(packAmsynthBanks) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(unpackDx7Banks) { it.outputDir }

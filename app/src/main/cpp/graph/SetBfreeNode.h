@@ -113,12 +113,19 @@ public:
         }
     }
 
-    // Applies a named factory registration -- the nine drawbar presets every
-    // organist knows -- to one manual (0 upper, 1 lower, 2 pedal). Off the audio
-    // thread; goes through the same queue.
+    // Applies a named preset. The first nine are the drawbar registrations every
+    // organist knows, to one manual (0 upper, 1 lower, 2 pedal); after them come
+    // setBfree's own programs (default.pgm, then popular.pgm -- Michiel,
+    // 2026-12-01: every factory set available), which carry all three manuals,
+    // vibrato, percussion, overdrive, the Leslie and the reverb, and ignore
+    // `manual`. A name met before -- ours first -- is not offered again. Off the
+    // audio thread; goes through the same queue.
     void applyPreset(int index, int manual);
     static int presetCount();
     static const char* presetName(int index);
+    // Reads setBfree's program files, in order, with setBfree's own parser.
+    // Once, on a loader; until then only the nine are offered.
+    static void loadPrograms(const std::vector<std::string>& files);
 
     float maxRenderMs() const { return mMaxRenderMs; }
     void resetProfile() { mMaxRenderMs = 0.0f; }

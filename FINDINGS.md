@@ -730,6 +730,28 @@ one on the render thread (the builder empties mRetired before offering).
 **Aeolus ships no registrations**: the default instrument's presets file has
 the MIDI setup and no presets. A song's sound is its stops.
 
+**Three instruments, one set of parameters.** The stops define Aeolus,
+Aeolus1 (a floating fourth division) and Aeolus2 (Swell/Choir/Great/Pedal,
+divisions that sit on no keyboard until "Great I" puts one there). The
+preset is the instrument; the parameters are the union of their elements
+(124), and one the loaded instrument lacks does nothing. Each instrument
+caches its own waves: the temperament is in them.
+
+**A target of ours without cxx_std_20 builds in the NDK's older default**
+-- std::size and std::filesystem missing -- while the host checks, built
+with -std=c++20, passed. Every engine target states it now.
+
+## 5l. Every factory set out of the box (2026-12-01)
+
+Michiel: "I always want all factory patches available if license allowed
+and small." Audited: setBfree's own programs (default.pgm, popular.pgm --
+111 after our nine), FluidSynth's VintageDreamsWaves-v2.sf2 (freeware, with
+its notice; not the .sf3, a conversion) and Aeolus's other two instruments
+were missing, and are in. setBfree's programs go onto the node's own
+parameters, so the panel and a saved song see them; its flags run
+backwards in places (percussionVolume TRUE = soft, percussionHarmonic TRUE
+= 2nd, WHIRL_SLOW 0 / STOP 1 / FAST 2).
+
 ## 6. Instrument content
 
 **Instruments are content, not code.** They live outside the APK under

@@ -20,6 +20,7 @@ class EngineContent(private val context: Context, private val prefs: SharedPrefe
         loadFirstInstrument()
         startSurge()
         startDexed()
+        startSetBfreePrograms()
         startFluid()
         startObxf()
         startAmsynth()
@@ -122,6 +123,23 @@ class EngineContent(private val context: Context, private val prefs: SharedPrefe
      * folder is read as well, so a personal collection sits alongside rather
      * than replacing the built-in one.
      */
+    /**
+     * setBfree's own programs -- default.pgm (111) and popular.pgm -- copied from
+     * the APK each start (a few kB; a newer APK's win) and read by setBfree's
+     * own parser. They come after our nine registrations in its presets.
+     */
+    private fun startSetBfreePrograms() {
+        val dir = java.io.File(filesDir, "setbfree").apply { mkdirs() }
+        val files = runCatching {
+            assets.list("setbfree")?.sorted()?.map { name ->
+                java.io.File(dir, name).also { out -> assets.open("setbfree/$name").use { i -> out.outputStream().use { i.copyTo(it) } } }
+            }
+        }.onFailure { android.util.Log.e("rigalong-ui", "setBfree's programs were not copied: $it") }.getOrNull().orEmpty()
+        // default.pgm before popular.pgm: the first of a name wins.
+        NativeBridge.nativeLoadSetBfreePrograms(files.sortedBy { if (it.name == "default.pgm") 0 else 1 }
+            .map { it.absolutePath }.toTypedArray())
+    }
+
     private fun startDexed() {
         val builtin = java.io.File(filesDir, "dx7").apply { mkdirs() }
         if (builtin.listFiles { f -> f.name.endsWith(".syx") }.isNullOrEmpty()) {
@@ -143,12 +161,22 @@ class EngineContent(private val context: Context, private val prefs: SharedPrefe
      * Brings FluidSynth up and lists the SoundFonts it can see.
      *
      * SoundFonts are CONTENT, like the SFZ instruments: they have their own
-     * licences, a General MIDI font is 30 MB or more, and none of that belongs
-     * in the APK. So nothing is seeded here -- the folder is created, and
-     * `tools/install_soundfont.sh` is how a font gets into it.
+     * licences, and a General MIDI font is 30 MB or more -- those stay out of
+     * the APK, and `tools/install_soundfont.sh` puts one in the external folder.
+     * The one FluidSynth itself ships IS seeded, as every engine's factory set is
+     * (Michiel, 2026-12-01: "I always want all factory patches available if
+     * license allowed and small"): VintageDreamsWaves-v2.sf2, 315 kB, freeware
+     * to redistribute unaltered with its copyright notice, which travels with it
+     * (app/build.gradle.kts, copyFluidFactory).
      */
     private fun startFluid() {
         val builtin = java.io.File(filesDir, "soundfonts").apply { mkdirs() }
+        runCatching {
+            assets.list("soundfonts")?.forEach { name ->
+                val out = java.io.File(builtin, name)
+                if (!out.exists()) assets.open("soundfonts/$name").use { input -> out.outputStream().use { input.copyTo(it) } }
+            }
+        }.onFailure { android.util.Log.e("rigalong-ui", "could not seed FluidSynth's font: $it") }
         val external = java.io.File(getExternalFilesDir(null), "soundfonts").apply { mkdirs() }
         NativeBridge.nativeInitFluid(
             arrayOf(builtin.absolutePath, external.absolutePath)

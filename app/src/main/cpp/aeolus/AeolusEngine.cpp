@@ -7,6 +7,8 @@
 
 #include <cmath>
 #include <cstring>
+#include <filesystem>
+#include <iterator>
 #include <mutex>
 #include <vector>
 
@@ -24,14 +26,25 @@ struct Keyboard { const char* label; bool pedal; };
 struct Rank { int divis; char pan; int del; const char* file; };
 struct Divis { const char* label; int keybd; int asect; bool swell; bool trem; float tfreq, tmodd; };
 struct Element { const char* name; uint32_t action0, action1; };
+struct Instrument {
+    const char* name;
+    float tuningHz;
+    int temperament;
+    const Rank* ranks; size_t numRanks;
+    const Divis* divisions; size_t numDivisions;
+    const Element* elements; size_t numElements;
+};
 
 #include "AeolusInstrument.inc"
 
-constexpr int kNumKeyboards = static_cast<int>(sizeof(kKeyboards) / sizeof(kKeyboards[0]));
-constexpr int kNumRanks = static_cast<int>(sizeof(kRanks) / sizeof(kRanks[0]));
-constexpr int kNumDivisions = static_cast<int>(sizeof(kDivisions) / sizeof(kDivisions[0]));
-constexpr int kNumElements = static_cast<int>(sizeof(kElements) / sizeof(kElements[0]));
-static_assert(kNumDivisions <= NDIVIS && kNumKeyboards <= NKEYBD, "the layout is bigger than Aeolus allows");
+constexpr int kNumKeyboards = static_cast<int>(std::size(kKeyboards));
+constexpr int kNumInstruments = static_cast<int>(std::size(kInstruments));
+constexpr int kNumElements = static_cast<int>(std::size(kAllElements));
+static_assert(kNumKeyboards <= NKEYBD, "more keyboards than Aeolus allows");
+
+// On in a new organ: a principal 8' on manual I in each instrument -- Aeolus2's
+// divisions float, so its Great is put on manual I too.
+const char* const kDefaultsOn[] = {"I Principal 8", "Great I", "Great Principal 8"};
 static_assert(Organ::kPeriod == PERIOD, "Aeolus' period changed");
 
 // Aeolus' own starting values (Audio::init_audio).
@@ -55,6 +68,13 @@ bool foldersSet() {
     return !gStops.empty();
 }
 
+int instrumentCount() { return kNumInstruments; }
+const char* instrumentName(int i) { return i >= 0 && i < kNumInstruments ? kInstruments[i].name : ""; }
+int instrumentIndex(const char* name) {
+    for (int i = 0; i < kNumInstruments; ++i) if (std::strcmp(kInstruments[i].name, name) == 0) return i;
+    return -1;
+}
+
 int keyboardCount() { return kNumKeyboards; }
 const char* keyboardLabel(int k) { return k >= 0 && k < kNumKeyboards ? kKeyboards[k].label : ""; }
 int defaultKeyboard() {
@@ -62,11 +82,18 @@ int defaultKeyboard() {
     return 0;
 }
 int elementCount() { return kNumElements; }
-const char* elementName(int i) { return i >= 0 && i < kNumElements ? kElements[i].name : ""; }
-bool elementDefault(int i) { return i >= 0 && i < kNumElements && std::strcmp(kElements[i].name, "I Principal 8") == 0; }
+const char* elementName(int i) { return i >= 0 && i < kNumElements ? kAllElements[i] : ""; }
+bool elementDefault(int i) {
+    if (i < 0 || i >= kNumElements) return false;
+    for (const char* d : kDefaultsOn) if (std::strcmp(kAllElements[i], d) == 0) return true;
+    return false;
+}
 
 struct Organ::Impl {
     float fs = 44100.0f;
+    int instrument = 0;
+    int numDivisions = 0;
+    int local[kNumElements];      // element index -> this instrument's own, or -1
     std::vector<Addsynth*> synths;
     std::vector<Rankwave*> waves;
     Asection* asect[NASECT] = {};
@@ -86,7 +113,7 @@ struct Organ::Impl {
 
     void action(uint32_t q) {
         const int c = (q >> 24) & 255, i = (q >> 16) & 255, j = (q >> 8) & 255, k = q & 255;
-        if (j >= kNumDivisions || divis[j] == nullptr) return;
+        if (j >= numDivisions || divis[j] == nullptr) return;
         switch (c) {                             // Audio::proc_queue
             case 4: divis[j]->clr_div_mask(k); break;
             case 5: divis[j]->set_div_mask(k); break;
@@ -102,8 +129,9 @@ Organ::Organ() : mImpl(std::make_unique<Impl>()) {}
 Organ::~Organ() = default;
 
 float Organ::sampleRate() const { return mImpl->fs; }
+int Organ::instrument() const { return mImpl->instrument; }
 
-std::unique_ptr<Organ> Organ::build(float sampleRate, std::string* error) {
+std::unique_ptr<Organ> Organ::build(int instrument, float sampleRate, std::string* error) {
     std::string stops, waves;
     {
         std::lock_guard<std::mutex> lock(gFolderLock);
@@ -112,32 +140,50 @@ std::unique_ptr<Organ> Organ::build(float sampleRate, std::string* error) {
     }
     auto fail = [&](const std::string& why) { if (error) *error = why; return std::unique_ptr<Organ>(); };
     if (stops.empty()) return fail("no stops folder");
+    if (instrument < 0 || instrument >= kNumInstruments) return fail("no such instrument");
+    const Instrument& in = kInstruments[instrument];
+    if (in.numDivisions > static_cast<size_t>(NDIVIS)) return fail("more divisions than Aeolus allows");
+    // Each instrument its own cache: the waves carry its tuning and temperament.
+    if (!waves.empty()) {
+        waves += "/";
+        waves += in.name;
+        std::error_code ec;
+        std::filesystem::create_directories(waves, ec);
+    }
 
     std::unique_ptr<Organ> organ(new Organ());
     Impl& m = *organ->mImpl;
     m.fs = sampleRate;
-    float* scale = scales[kTemperament]._data;
+    m.instrument = instrument;
+    m.numDivisions = static_cast<int>(in.numDivisions);
+    for (int e = 0; e < kNumElements; ++e) {
+        m.local[e] = -1;
+        for (size_t l = 0; l < in.numElements; ++l)
+            if (std::strcmp(in.elements[l].name, kAllElements[e]) == 0) m.local[e] = static_cast<int>(l);
+    }
+    float* scale = scales[in.temperament]._data;
+    const int numRanks = static_cast<int>(in.numRanks);
 
     // Every rank: its stop read, its waves read back from the cache when they
     // were made for this rate and tuning (Rankwave::load checks), else computed
     // and kept there -- Aeolus' own MT_LOAD_RANK / MT_SAVE_RANK.
     {
         std::lock_guard<std::mutex> lock(gBuildLock);
-        for (int r = 0; r < kNumRanks; ++r) {
+        for (int r = 0; r < numRanks; ++r) {
             auto* a = new Addsynth;
-            std::strncpy(a->_filename, kRanks[r].file, sizeof(a->_filename) - 1);
+            std::strncpy(a->_filename, in.ranks[r].file, sizeof(a->_filename) - 1);
             if (a->load(stops.c_str())) {
                 delete a;
-                return fail(std::string("cannot read stop ") + kRanks[r].file);
+                return fail(std::string("cannot read stop ") + in.ranks[r].file);
             }
-            a->_pan = kRanks[r].pan;
-            a->_del = kRanks[r].del;
+            a->_pan = in.ranks[r].pan;
+            a->_del = in.ranks[r].del;
             m.synths.push_back(a);
             auto* w = new Rankwave(a->_n0, a->_n1);
             m.waves.push_back(w);
-            if (waves.empty() || w->load(waves.c_str(), a, m.fs, kTuningHz, scale)) {
-                w->gen_waves(a, m.fs, kTuningHz, scale);
-                if (!waves.empty()) w->save(waves.c_str(), a, m.fs, kTuningHz, scale);
+            if (waves.empty() || w->load(waves.c_str(), a, m.fs, in.tuningHz, scale)) {
+                w->gen_waves(a, m.fs, in.tuningHz, scale);
+                if (!waves.empty()) w->save(waves.c_str(), a, m.fs, in.tuningHz, scale);
             }
         }
     }
@@ -155,24 +201,25 @@ std::unique_ptr<Organ> Organ::build(float sampleRate, std::string* error) {
 
     // The divisions (Audio::proc_mesg MT_NEW_DIVIS), then their ranks in order.
     int rankInDivision[NDIVIS] = {};
-    for (int d = 0; d < kNumDivisions; ++d) {
-        auto* dv = new Division(m.asect[kDivisions[d].asect], m.fs);
-        if (kDivisions[d].keybd >= 0) dv->set_div_mask(kDivisions[d].keybd);
+    for (int d = 0; d < m.numDivisions; ++d) {
+        auto* dv = new Division(m.asect[in.divisions[d].asect], m.fs);
+        if (in.divisions[d].keybd >= 0) dv->set_div_mask(in.divisions[d].keybd);
         dv->set_swell(1.0f);
-        dv->set_tfreq(kDivisions[d].tfreq);
-        dv->set_tmodd(kDivisions[d].tmodd);
+        dv->set_tfreq(in.divisions[d].tfreq);
+        dv->set_tmodd(in.divisions[d].tmodd);
         m.divis[d] = dv;
     }
-    for (int r = 0; r < kNumRanks; ++r) {
-        const int d = kRanks[r].divis;
+    for (int r = 0; r < numRanks; ++r) {
+        const int d = in.ranks[r].divis;
         m.divis[d]->set_rank(rankInDivision[d]++, m.waves[r], m.synths[r]->_pan, m.synths[r]->_del);
     }
     return organ;
 }
 
 void Organ::setElement(int i, bool on) {
-    if (i < 0 || i >= kNumElements) return;
-    mImpl->action(on ? kElements[i].action1 : kElements[i].action0);
+    if (i < 0 || i >= kNumElements || mImpl->local[i] < 0) return;
+    const Element& e = kInstruments[mImpl->instrument].elements[mImpl->local[i]];
+    mImpl->action(on ? e.action1 : e.action0);
 }
 
 void Organ::key(int note, int keyboard, bool down) {
@@ -189,7 +236,8 @@ void Organ::allKeysOff() {
 }
 
 void Organ::setSwell(float v) {
-    for (int d = 0; d < kNumDivisions; ++d) if (kDivisions[d].swell) mImpl->divis[d]->set_swell(v);
+    const Instrument& in = kInstruments[mImpl->instrument];
+    for (int d = 0; d < mImpl->numDivisions; ++d) if (in.divisions[d].swell) mImpl->divis[d]->set_swell(v);
 }
 
 void Organ::setReverb(float size, float time) {
@@ -217,13 +265,13 @@ void Organ::render(float* left, float* right) {
         if (!(k & KMAP_SET)) continue;
         k ^= KMAP_SET;
         m.keymap[n] = k;
-        for (int d = 0; d < kNumDivisions; ++d) m.divis[d]->update(n, k & KMAP_ALL);
+        for (int d = 0; d < m.numDivisions; ++d) m.divis[d]->update(n, k & KMAP_ALL);
     }
-    for (int d = 0; d < kNumDivisions; ++d) m.divis[d]->update(m.keymap);
+    for (int d = 0; d < m.numDivisions; ++d) m.divis[d]->update(m.keymap);
 
     // Audio::proc_synth, one period, mixed to stereo as it does.
     float W[PERIOD] = {}, X[PERIOD] = {}, Y[PERIOD] = {}, Z[PERIOD] = {}, R[PERIOD] = {};
-    for (int d = 0; d < kNumDivisions; ++d) m.divis[d]->process();
+    for (int d = 0; d < m.numDivisions; ++d) m.divis[d]->process();
     for (auto* a : m.asect) a->process(kVolume, W, X, Y, R);
     m.reverb.process(PERIOD, kVolume, R, W, X, Y, Z);
     for (int j = 0; j < PERIOD; ++j) {

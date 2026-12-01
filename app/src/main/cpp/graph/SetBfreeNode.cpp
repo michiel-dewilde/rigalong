@@ -23,9 +23,12 @@ extern "C" {
 #include "tonegen.h"
 #include "vibrato.h"
 #include "whirl.h"
+#include "pgmParser.h"
 
 extern double SampleRateD;   // beatrix_glue.c; read by tonegen.c and vibrato.c
 }
+
+#include <mutex>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "rigalong-setbfree", __VA_ARGS__)
 
@@ -230,15 +233,96 @@ const char* SetBfreeNode::paramName(int index) const {
     return kParamNames[index];
 }
 
-int SetBfreeNode::presetCount() { return kNumPresets; }
+// setBfree's own programs, as its parser read them: published once, then only
+// read (presetName hands out pointers into it).
+namespace {
+std::mutex gProgramLock;
+std::vector<Programme> gPrograms;
+bool gProgramsLoaded = false;
+}  // namespace
+
+void SetBfreeNode::loadPrograms(const std::vector<std::string>& files) {
+    std::vector<Programme> found;
+    auto known = [&](const char* name) {
+        for (int i = 0; i < kNumPresets; ++i) if (std::strcmp(kPresets[i].name, name) == 0) return true;
+        for (const auto& p : found) if (std::strcmp(p.name, name) == 0) return true;
+        return false;
+    };
+    for (const auto& f : files) {
+        // One b_programme per file: each numbers its programs from 1.
+        struct b_programme* progs = allocProgs();
+        if (progs == nullptr) continue;
+        std::vector<char> path(f.begin(), f.end());
+        path.push_back('\0');
+        if (loadProgrammeFile(progs, path.data()) == 0) {
+            for (int i = 0; i < MAXPROGS; ++i) {
+                const Programme& p = progs->programmes[i];
+                if ((p.flags[0] & FL_INUSE) && p.name[0] != '\0' && !known(p.name)) found.push_back(p);
+            }
+        } else {
+            LOGI("setBfree programs: %s would not read", f.c_str());
+        }
+        freeProgs(progs);
+    }
+    std::lock_guard<std::mutex> lock(gProgramLock);
+    if (gProgramsLoaded) return;   // pointers into the first set are out there
+    gPrograms = std::move(found);
+    gProgramsLoaded = true;
+    LOGI("setBfree programs: %zu offered after the %d registrations", gPrograms.size(), kNumPresets);
+}
+
+int SetBfreeNode::presetCount() {
+    std::lock_guard<std::mutex> lock(gProgramLock);
+    return kNumPresets + static_cast<int>(gPrograms.size());
+}
 
 const char* SetBfreeNode::presetName(int index) {
-    if (index < 0 || index >= kNumPresets) return "";
-    return kPresets[index].name;
+    if (index >= 0 && index < kNumPresets) return kPresets[index].name;
+    std::lock_guard<std::mutex> lock(gProgramLock);
+    const int k = index - kNumPresets;
+    return k >= 0 && k < static_cast<int>(gPrograms.size()) ? gPrograms[static_cast<size_t>(k)].name : "";
 }
 
 void SetBfreeNode::applyPreset(int index, int manual) {
-    if (index < 0 || index >= kNumPresets) return;
+    if (index >= kNumPresets) {
+        Programme p;
+        {
+            std::lock_guard<std::mutex> lock(gProgramLock);
+            const int k = index - kNumPresets;
+            if (k >= static_cast<int>(gPrograms.size())) return;
+            p = gPrograms[static_cast<size_t>(k)];
+        }
+        // As setBfree's installProgram (program.c), but onto this node's own
+        // parameters, so the panel and a saved song see what is playing. Its
+        // flags run backwards in places: percussionVolume TRUE is SOFT,
+        // percussionHarmonic TRUE is the SECOND, and the rotary's WHIRL_* values
+        // are slow 0, stop 1, fast 2. Not taken: random drawbars (FL_DRWRND),
+        // and the splits and transposes, which are the rack's zones here.
+        const unsigned int f = p.flags[0];
+        auto bars = [&](int base, const unsigned int* v) {
+            for (int i = 0; i < kDrawbarsPerManual; ++i) setParam(base + i, static_cast<float>(std::min(v[i], 8u)));
+        };
+        if (f & FL_DRAWBR) bars(kUpper1, p.drawbars);
+        if (f & FL_LOWDRW) bars(kLower1, p.lowerDrawbars);
+        if (f & FL_PDLDRW) bars(kPedal1, p.pedalDrawbars);
+        if ((f & FL_SCANNR) && (p.scanner & 0xff) > 0)
+            setParam(kVibratoKnob, static_cast<float>(((p.scanner & 0xf) << 1) - ((p.scanner & CHO_) ? 1 : 2)));
+        if (f & FL_VCRUPR) setParam(kVibratoUpper, (p.scanner & 0x200) ? 1.0f : 0.0f);
+        if (f & FL_VCRLWR) setParam(kVibratoLower, (p.scanner & 0x100) ? 1.0f : 0.0f);
+        if (f & FL_PRCENA) setParam(kPercEnable, p.percussionEnabled ? 1.0f : 0.0f);
+        if (f & FL_PRCVOL) setParam(kPercSoft, p.percussionVolume ? 1.0f : 0.0f);
+        if (f & FL_PRCSPD) setParam(kPercFast, p.percussionSpeed ? 1.0f : 0.0f);
+        if (f & FL_PRCHRM) setParam(kPercThird, p.percussionHarmonic ? 0.0f : 1.0f);
+        if (f & FL_OVRSEL) setParam(kOverdrive, p.overdriveSelect ? 1.0f : 0.0f);
+        if (f & FL_ROTSPS) {
+            static const int kUi[3] = {1, 0, 2};   // WHIRL_SLOW 0, WHIRL_STOP 1, WHIRL_FAST 2 -> stop 0 / slow 1 / fast 2
+            const int sel = p.rotarySpeedSelect;
+            if (sel >= 0 && sel < 3) setParam(kRotary, static_cast<float>(kUi[sel]));
+        }
+        if (f & FL_RVBMIX) setParam(kReverbMix, std::clamp(p.reverbMix, 0.0f, 1.0f));
+        return;
+    }
+    if (index < 0) return;
     if (manual < 0 || manual > 2) return;
     const int base = kUpper1 + manual * kDrawbarsPerManual;
     for (int i = 0; i < kDrawbarsPerManual; ++i) {

@@ -6,6 +6,7 @@
 #include <cmath>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "AudioEngine.h"
@@ -484,6 +485,25 @@ Java_com_rigalong_NativeBridge_nativeAmsynthPresetNames(JNIEnv* env, jobject) {
     return out;
 }
 
+// --------------------------------------------------------- setBfree programs
+
+// setBfree's own program files (default.pgm, popular.pgm), in order. Read on a
+// thread of their own: the parser does file IO.
+JNIEXPORT void JNICALL
+Java_com_rigalong_NativeBridge_nativeLoadSetBfreePrograms(JNIEnv* env, jobject, jobjectArray files) {
+    std::vector<std::string> paths;
+    const jsize n = env->GetArrayLength(files);
+    for (jsize i = 0; i < n; ++i) {
+        auto s = reinterpret_cast<jstring>(env->GetObjectArrayElement(files, i));
+        if (const char* c = s ? env->GetStringUTFChars(s, nullptr) : nullptr) {
+            paths.emplace_back(c);
+            env->ReleaseStringUTFChars(s, c);
+        }
+        if (s) env->DeleteLocalRef(s);
+    }
+    std::thread([paths] { rigalong::SetBfreeNode::loadPrograms(paths); }).detach();
+}
+
 // ---------------------------------------------------------------- aeolus
 
 JNIEXPORT void JNICALL
@@ -494,6 +514,19 @@ Java_com_rigalong_NativeBridge_nativeInitAeolus(JNIEnv* env, jobject, jstring st
         return s;
     };
     engine().rack().initAeolus(str(stops), str(waves));
+}
+
+// The instruments Aeolus's stops define, by name: an Aeolus instance's presets.
+JNIEXPORT jobjectArray JNICALL
+Java_com_rigalong_NativeBridge_nativeAeolusInstrumentNames(JNIEnv* env, jobject) {
+    const int n = rigalong::aeolus::instrumentCount();
+    jobjectArray out = env->NewObjectArray(n, env->FindClass("java/lang/String"), nullptr);
+    for (int i = 0; out != nullptr && i < n; ++i) {
+        jstring s = env->NewStringUTF(rigalong::aeolus::instrumentName(i));
+        env->SetObjectArrayElement(out, i, s);
+        env->DeleteLocalRef(s);
+    }
+    return out;
 }
 
 // ------------------------------------------------------------- fluidsynth

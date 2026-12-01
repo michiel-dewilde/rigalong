@@ -193,6 +193,7 @@ target_link_libraries(rings PUBLIC surge::eurorack)
 # PRIVATE: TEST is far too common a macro to hand to everything that links
 # this. RingsNode.cpp gets it as a file property, as PlaitsNode.cpp does.
 target_compile_definitions(rings PRIVATE TEST=1)
+target_compile_features(rings PRIVATE cxx_std_20)
 set_target_properties(rings PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_options(rings PRIVATE -w $<$<CONFIG:Release>:-O3>)
 
@@ -258,6 +259,7 @@ add_library(amsynth STATIC
 target_include_directories(amsynth PUBLIC
         ${AMSYNTH_DIR}/src
         ${AMSYNTH_DIR}/external)
+target_compile_features(amsynth PRIVATE cxx_std_20)
 set_target_properties(amsynth PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_options(amsynth PRIVATE -w $<$<CONFIG:Release>:-O3>)
 
@@ -282,6 +284,9 @@ add_library(aeolus STATIC
         ${AEOLUS_DIR}/rngen.cc
         aeolus/AeolusEngine.cpp)
 target_include_directories(aeolus PRIVATE ${AEOLUS_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/aeolus)
+# C++20 like the rest of ours (std::size, std::filesystem in AeolusEngine.cpp);
+# without it the NDK compiles a target in an older default.
+target_compile_features(aeolus PRIVATE cxx_std_20)
 set_target_properties(aeolus PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_options(aeolus PRIVATE -w $<$<CONFIG:Release>:-O3>)
 

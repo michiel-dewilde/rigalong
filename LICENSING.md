@@ -75,6 +75,7 @@ instantiate/init/render sequence, which is what `HammondNode` follows.
 | Oboe | Apache-2.0 | permissive, no obligations beyond attribution |
 | **sfizz** | BSD-2 | SFZ sampler, `third_party/sfizz`, linked |
 | **setBfree / Beatrix** | **GPL-2-or-later** | the tonewheel organ and Leslie, `third_party/setbfree`, linked. **This is the dependency the licence decision was made for.** |
+| setBfree's programs (pgm/default.pgm, pgm/popular.pgm) | GPL-2-or-later | setBfree's own registrations, 111 after names already offered (ours first, then default.pgm, then popular.pgm); in the APK, read by setBfree's parser on the device |
 | **Surge XT** | **GPL-3.0-or-later** | the synthesiser, `third_party/surge`, linked as `surge-common` without JUCE |
 | **msfa** (inside Dexed) | **Apache-2.0** | the DX7 engine, `third_party/dexed/Source/msfa`, linked. Permissive, so it imposes nothing |
 | **Plaits** (Mutable Instruments) | MIT | sixteen synthesis models, linked as part of `surge::eurorack` -- no separate clone, covered by the Surge pin |
@@ -87,6 +88,7 @@ instantiate/init/render sequence, which is what `HammondNode` follows.
 | Aeolus stops (definitions of stops and of three instruments) | **GPL-2.0-or-later** | `third_party/aeolus-stops`; licence per Debian's current stops packaging (debian/copyright, `Files: *`), as the tarball carries none. The .ae0 files ship in the APK as one zip; the organ's waves are computed from them on the device |
 | Plaits per-model parameter labels | **GPL-3-or-later** | a table of names copied from Surge XT's `TwistOscillator` into `cpp/graph/PlaitsNode.cpp`. Attributed in the source. Combines because this project is GPL-3-or-later too |
 | **FluidSynth** | **LGPL-2.1-or-later** | SF2/SF3, `third_party/fluidsynth`, linked statically. See the note below -- this is the first LGPL component |
+| Vintage Dreams Waves v2 (Ian Wilson) | freeware: redistributable unaltered with its notice | FluidSynth's own test font, `third_party/fluidsynth/sf2`, seeded from the APK with `VintageDreamsWaves-v2 COPYRIGHT.txt` beside it. The original .sf2 only: the .sf3 in FluidSynth's tree is a conversion, which the notice allows only for private use |
 | **stb_vorbis** | public domain / MIT | `third_party/stb`, one file, the Ogg Vorbis decoder for SF3 samples |
 | snakeyaml-engine 2.10 | Apache-2.0 | a Maven dependency of `model/`: reads CP-88 sounds as cp-liveset's YAML (`Cp88Yaml`). Permissive |
 | cp-liveset tables | (the user's own project) | `Cp88X9Tables.kt` and `Cp88YamlTables.kt` are generated from cp-liveset by `tools/gen_cp88x9.py` |

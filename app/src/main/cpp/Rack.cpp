@@ -465,7 +465,7 @@ std::string Rack::instancePreset(int i) const {
         case kFluid: return static_cast<rigalong::FluidNode*>(n)->currentSoundFontName();
         case kObxf: return static_cast<rigalong::ObxfNode*>(n)->currentPatchName();
         case kAmsynth: return static_cast<rigalong::AmsynthNode*>(n)->currentPresetName();
-        case kAeolus: return rigalong::AeolusNode::kInstrument;
+        case kAeolus: return static_cast<rigalong::AeolusNode*>(n)->instrumentName();
         default: return {};
     }
 }
@@ -550,7 +550,9 @@ void Rack::loadInstancePreset(int i, const std::string& name, int program, const
             kickAmsynth(i);
             return;
         case kAeolus:
-            return;     // one instrument, built with the instance; the sound is its stops
+            // The instrument, by name; the registration is its stops (parameters).
+            static_cast<rigalong::AeolusNode*>(n)->setInstrument(name.c_str());
+            return;
         case kRings: {
             // A Rings sound is its model, by name, as a Plaits one is.
             for (int k = 0; k < rigalong::RingsNode::kNumModels; ++k) {

@@ -21,8 +21,13 @@
 //
 // THE SOUND IS THE REGISTRATION: every stop, coupler and tremulant is a
 // parameter, 0 or 1, by the name its group and label give it ("I Principal 8",
-// "II Rohrflöte 8", "I I+II", "III Tremulant") -- what a song stores. A new
-// organ draws "I Principal 8". The preset is the instrument, "Aeolus".
+// "II Rohrflöte 8", "I I+II", "III Tremulant") -- what a song stores; the
+// parameters are every instrument's elements together, and one the loaded
+// instrument lacks does nothing. A new organ draws a principal 8' on manual I.
+//
+// THE PRESET IS THE INSTRUMENT: "Aeolus" (the default), "Aeolus1", "Aeolus2",
+// the three organs Aeolus's stops define. Choosing one builds it; the one
+// playing plays on until it is ready.
 //
 // THE ORGAN IS COMPUTED, NOT LOADED: every pipe's wavetable is made from the
 // stop definitions at the running rate -- 6.6 s for all 49 ranks on the laptop
@@ -44,7 +49,6 @@ public:
     ~AeolusNode() override;
 
     static constexpr const char* kTypeName = "Aeolus";
-    static constexpr const char* kInstrument = "Aeolus";   // the preset: the instrument
     const char* typeName() const override { return kTypeName; }
 
     int numInputs() const override { return 1; }
@@ -78,12 +82,17 @@ public:
     void resetProfile() { mMaxRenderMs = 0.0f; }
 
     // Off the render thread: build (again) if the organ there is not for this
-    // rate, or there is none -- the rack calls it when the stops folder arrives.
+    // rate and instrument, or there is none -- the rack calls it when the stops
+    // folder arrives.
     void requestBuild();
+    // The instrument, by name ("Aeolus", "Aeolus1", "Aeolus2"); false if there
+    // is no such one. Builds it.
+    bool setInstrument(const char* name);
+    const char* instrumentName() const;
     bool building() const { return mBuilding.load(std::memory_order_acquire); }
 
 private:
-    static constexpr int kMaxElements = 96;
+    static constexpr int kMaxElements = 160;
     static constexpr int kPeriod = aeolus::Organ::kPeriod;
 
     void applyParam(int index, float value);
@@ -107,7 +116,9 @@ private:
     std::atomic<bool> mBuilding{false};
     std::atomic<bool> mStop{false};
     std::atomic<double> mWantRate{0.0};
+    std::atomic<int> mWantInstrument{0};
     double mBuiltRate = 0.0;          // builder thread only
+    int mBuiltInstrument = -1;        // builder thread only
 
     // The keys, as the player holds them: note -> down, and held by the pedal.
     bool mDown[128] = {};

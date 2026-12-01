@@ -106,6 +106,22 @@ int main(int argc, char** argv) {
     p.on(36); p.seconds(2.0);
     std::printf("peak %.1f dBFS, strongest %.2f Hz\n", db(peakOf(p.L)), strongest(p.L, 44100, 32768, 30, 200));
 
+    std::printf("\n== every instrument, as a new organ draws it: middle C ==\n");
+    for (int k = 0; k < aeolus::instrumentCount(); ++k) {
+        Rig x;
+        auto t0 = std::chrono::steady_clock::now();
+        x.node.setInstrument(aeolus::instrumentName(k));
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        while (x.node.building()) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        const double built = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        x.seconds(0.1);   // the hand-over
+        x.L.clear(); x.R.clear();
+        x.on(60); x.seconds(2.0);
+        std::printf("%-8s built in %5.2f s: peak %6.1f dBFS, strongest %.2f Hz, finite %d\n",
+                    x.node.instrumentName(), built, db(std::max(peakOf(x.L), peakOf(x.R))),
+                    strongest(x.L, 44100, 16384, 200, 600), finite(x.L) && finite(x.R));
+    }
+
     { Rig i; i.seconds(0.5); double t = 0; for (int k = 0; k < 1000; ++k) t += i.run(false); std::printf("\nidle: %.5f ms/block\n", t / 1000); }
     return 0;
 }
