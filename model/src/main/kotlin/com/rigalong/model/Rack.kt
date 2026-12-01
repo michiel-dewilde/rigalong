@@ -43,7 +43,8 @@ enum class RackEngine(val key: String, val nodeType: String, val label: String) 
     DEXED("dexed", "Dexed", "Dexed"),
     PLAITS("plaits", "Plaits", "Plaits"),
     FLUID("fluid", "FluidSynth", "FluidSynth"),
-    RINGS("rings", "Rings", "Rings");
+    RINGS("rings", "Rings", "Rings"),
+    OBXF("obxf", "OB-Xf", "OB-Xf");
 
     companion object {
         fun ofKey(k: String): RackEngine? = entries.firstOrNull { it.key == k }

@@ -143,6 +143,13 @@ object NativeBridge {
     // as a song's instance, so these come from the class, not from a node.
     external fun nativeRingsModelNames(): Array<String>
 
+    // --- OB-Xf --------------------------------------------------------------
+    // The patch library is the class's (there may be no OB-Xf instance yet):
+    // every .fxp under [dirs], by "Category/Name", the first folder winning.
+    // Scanned in the background; a patch asked for before then is applied after.
+    external fun nativeInitObxf(dirs: Array<String>)
+    external fun nativeObxfPatchNames(): Array<String>
+
     // ----------------------------------------------------------- fluidsynth
     //
     // SF2 and SF3 SoundFonts. Fonts live beside the instrument library, not in

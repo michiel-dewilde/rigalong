@@ -196,6 +196,40 @@ target_compile_definitions(rings PRIVATE TEST=1)
 set_target_properties(rings PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_options(rings PRIVATE -w $<$<CONFIG:Release>:-O3>)
 
+# ----------------------------------------------------------------- ob-xf
+# OB-Xf (Surge Synth Team, GPL-3-or-later): the Oberheim-style polysynth, the
+# open continuation of OB-Xd. Its engine is header-only C++ in
+# third_party/obxf/src/engine; the plugin around it is JUCE, and none of that is
+# built. ONE translation unit of ours, obxf/ObxfEngine.cpp, includes the engine;
+# everything else talks to it through obxf/ObxfEngine.h.
+#
+# The include path IS the port, in this order:
+#   obxf/shim          a few pieces of JUCE the engine names (juce_core.h etc.),
+#                      a Utils.h with the one function the engine takes from the
+#                      plugin's, and stand-ins for ParameterList.h and SynthParam.h
+#                      (the latter generated: the streaming names only). Found
+#                      FIRST, so the plugin's own versions are never seen.
+#   src, src/core      OB-Xf itself (<Constants.h> is in core/).
+#   dexed/             the MTS-ESP stand-in, shared with msfa.
+#   sst-basic-blocks   SURGE'S copy, not OB-Xf's pin: the two headers the engine
+#                      includes (simd/setup.h, dsp/FastMath.h) are identical at both,
+#                      so the binary keeps one copy (LOG 2026-12-01).
+#   simde              Surge's, at the same pin OB-Xf records.
+# Nothing upstream is patched.
+set(OBXF_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/obxf)
+
+add_library(obxf STATIC obxf/ObxfEngine.cpp)
+target_include_directories(obxf PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/obxf/shim
+        ${OBXF_DIR}/src
+        ${OBXF_DIR}/src/core
+        ${CMAKE_CURRENT_SOURCE_DIR}/dexed
+        ${SURGE_DIR}/libs/sst/sst-basic-blocks/include
+        ${SURGE_DIR}/libs/simde)
+target_compile_features(obxf PRIVATE cxx_std_20)
+set_target_properties(obxf PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_options(obxf PRIVATE -w $<$<CONFIG:Release>:-O3>)
+
 
 # ------------------------------------------------------------- fluidsynth
 # SF2 and SF3 SoundFonts (LGPL-2.1). Asked for by name, and the format that
@@ -294,6 +328,7 @@ add_library(rigalong SHARED
         graph/DexedNode.cpp
         graph/PlaitsNode.cpp
         graph/RingsNode.cpp
+        graph/ObxfNode.cpp
         graph/FluidNode.cpp
         graph/FxNode.cpp)
 
@@ -330,6 +365,7 @@ target_link_libraries(rigalong
         beatrix
         msfa
         rings
+        obxf
         libfluidsynth
         fluidglue      # AFTER libfluidsynth -- see above
         surge::surge-common

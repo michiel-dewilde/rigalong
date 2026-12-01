@@ -25,9 +25,19 @@
 // same trick that lets `beatrix_glue.c` supply what setBfree's `main.c` would
 // have. No upstream file is patched for it.
 
+//
+// OB-Xf's engine includes it too (engine/Tuning.h), and so finds this one: the
+// `obxf` target puts this directory on its path. It registers a client, asks
+// for a master, a scale name and a retuning -- the four below -- and with no
+// master follows its own tuning. One stand-in for both engines.
+
 struct MTSClient;
 
 inline bool MTS_HasMaster(MTSClient*) { return false; }
+inline MTSClient* MTS_RegisterClient() { return nullptr; }
+inline void MTS_DeregisterClient(MTSClient*) {}
+inline const char* MTS_GetScaleName(MTSClient*) { return ""; }
+inline double MTS_RetuningInSemitones(MTSClient*, char /*midinote*/, char /*channel*/) { return 0.0; }
 
 inline double MTS_NoteToFrequency(MTSClient*, char midinote, char /*channel*/) {
     // Unreachable while MTS_HasMaster() is false, but defined rather than left

@@ -252,10 +252,57 @@ val packSurgeFactory = tasks.register<PackSurgeFactory>("packSurgeFactory") {
     outputDir.set(layout.buildDirectory.dir("generated/surge-assets"))
 }
 
+// ------------------------------------------------------------ OB-Xf's patches
+//
+// The 493 patches OB-Xf ships (assets/installer/.../Patches in the obxf
+// submodule, 18 categories) are OB-Xf's, at its recorded revision, like the DX7
+// banks and Surge's set above. One zip asset, unpacked by the app into its own
+// storage (EngineContent.startObxf); names inside are "Category/Name.fxp", which
+// is what a song stores without the extension.
+abstract class PackObxfPatches : DefaultTask() {
+    @get:InputFiles
+    abstract val patches: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun pack() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        out.mkdirs()
+        val base = patches.files.firstOrNull { it.isDirectory }
+        if (base == null) {
+            logger.lifecycle("OB-Xf: no patches -- run tools/init_deps.sh")
+            return
+        }
+        var count = 0
+        ZipOutputStream(File(out, "obxf-patches.zip").outputStream().buffered()).use { zip ->
+            for (f in base.walkTopDown().filter { it.isFile && it.extension == "fxp" }
+                    .sortedBy { it.relativeTo(base).invariantSeparatorsPath }) {
+                val e = ZipEntry(f.relativeTo(base).invariantSeparatorsPath)
+                e.time = 0L
+                zip.putNextEntry(e)
+                f.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+                count++
+            }
+        }
+        logger.lifecycle("OB-Xf: packed $count patches")
+    }
+}
+
+val packObxfPatches = tasks.register<PackObxfPatches>("packObxfPatches") {
+    description = "Pack OB-Xf's factory patches into one generated asset."
+    patches.from(file("../third_party/obxf/assets/installer/Surge Synth Team/OB-Xf/Patches"))
+    outputDir.set(layout.buildDirectory.dir("generated/obxf-assets"))
+}
+
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(unpackDx7Banks) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(packSurgeFactory) { it.outputDir }
+        variant.sources.assets?.addGeneratedSourceDirectory(packObxfPatches) { it.outputDir }
     }
 }
 

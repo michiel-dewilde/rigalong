@@ -7,6 +7,7 @@
 #
 #   wsl bash tools/hostcheck/run.sh rings [quick]   # Rings: pitch, release, velocity, headroom, cost
 #   wsl bash tools/hostcheck/run.sh calibrate       # Plaits as STRESS 30 leaves it, vs the tablet's 0.140 ms
+#   wsl bash tools/hostcheck/run.sh obxf [dir]      # OB-Xf: every patch read and played, pitch, cost
 #
 # Runs under WSL (g++), like engine/tests. The sources are mirrored onto WSL's
 # own disk first: compiling Plaits over /mnt/c took more than ten minutes, on
@@ -19,16 +20,24 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 W="$HOME/rig"
 SURGE="$ROOT/third_party/surge/libs"
-mkdir -p "$W"
+mkdir -p "$W/mts"
 rsync -a --delete "$ROOT/engine/include/" "$W/engine-include/"
 rsync -a --delete "$ROOT/app/src/main/cpp/graph/" "$W/graph/"
 rsync -a --delete --include='*/' --include='*.h' --include='*.cc' --exclude='*' \
     "$SURGE/eurorack/eurorack/plaits" "$SURGE/eurorack/eurorack/stmlib" "$W/surge-eurorack/"
 rsync -a --delete --include='*/' --include='*.h' --include='*.cc' --exclude='*' \
     "$ROOT/third_party/eurorack/rings" "$W/eurorack/"
+rsync -a --delete --include='*/' --include='*.h' --include='*.cpp' --exclude='*' \
+    "$ROOT/third_party/obxf/src/" "$W/obxf-src/"
+rsync -a --delete "$ROOT/app/src/main/cpp/obxf/" "$W/obxf/"
+rsync -a "$ROOT/app/src/main/cpp/dexed/libMTSClient.h" "$W/mts/"
 rsync -a --delete "$SURGE/sst/sst-basic-blocks/include/" "$W/sst-basic-blocks/"
 rsync -a --delete "$SURGE/simde/" "$W/simde/"
 rsync -a --delete "$HERE/" "$W/host/"
-target="${1:?which check: rings | calibrate}"; shift
+target="${1:?which check: rings | calibrate | obxf}"; shift
 make -s -C "$W/host" -j"$(nproc)" "$target"
-exec "$W/$target" "$@"
+case "$target" in
+    # OB-Xf's own patches, straight from the submodule.
+    obxf) exec "$W/obxf_check" "${1:-$ROOT/third_party/obxf/assets/installer/Surge Synth Team/OB-Xf/Patches}" ;;
+    *) exec "$W/$target" "$@" ;;
+esac

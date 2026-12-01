@@ -15,12 +15,61 @@ class EngineContent(private val context: Context, private val prefs: SharedPrefe
     private val assets get() = context.assets
     private fun getExternalFilesDir(type: String?) = context.getExternalFilesDir(type)
 
-    /** Every engine's content, once per process: the first instrument, then Surge XT, Dexed and FluidSynth. */
+    /** Every engine's content, once per process: the first instrument, then Surge XT, Dexed, FluidSynth and OB-Xf. */
     fun start() {
         loadFirstInstrument()
         startSurge()
         startDexed()
         startFluid()
+        startObxf()
+    }
+
+    /**
+     * OB-Xf's patch library. The 493 patches OB-Xf ships come in the APK as one
+     * zip (app/build.gradle.kts, packObxfPatches) and are unpacked into the app's
+     * own storage the first time, and again when the APK carries a different set
+     * -- the zip's length, kept in [OBXF_MARK], says which one is there. The
+     * external `obxf/` folder is the player's, for .fxp files of their own, and
+     * is searched first, so a patch of theirs wins over a factory one of the
+     * same name.
+     *
+     * There may be no OB-Xf instance at all: the library is the class's, and a
+     * song that asks for a patch before it is listed gets it once it is.
+     */
+    private fun startObxf() {
+        val factory = java.io.File(filesDir, "obxf")
+        val external = java.io.File(getExternalFilesDir(null), "obxf").apply { mkdirs() }
+        Thread({
+            runCatching { installObxfPatches(factory) }
+                .onFailure { android.util.Log.e("rigalong-ui", "OB-Xf's patches were not unpacked: $it") }
+            NativeBridge.nativeInitObxf(arrayOf(external.absolutePath, factory.absolutePath))
+        }, "obxf-patches").start()
+    }
+
+    private fun installObxfPatches(dir: java.io.File) {
+        val version = runCatching { assets.openFd(OBXF_ZIP).use { it.length.toString() } }.getOrNull()
+            ?: runCatching { assets.open(OBXF_ZIP).use { it.available().toString() } }.getOrNull()
+            ?: return
+        val mark = java.io.File(dir, OBXF_MARK)
+        if (mark.exists() && mark.readText().trim() == version) return
+        // Ours alone, so replaced whole: a patch the new set dropped goes with it.
+        dir.deleteRecursively()
+        dir.mkdirs()
+        val base = dir.canonicalFile
+        var count = 0
+        java.util.zip.ZipInputStream(assets.open(OBXF_ZIP).buffered()).use { zip ->
+            while (true) {
+                val e = zip.nextEntry ?: break
+                val out = java.io.File(base, e.name).canonicalFile
+                if (!out.path.startsWith(base.path + java.io.File.separator)) continue
+                if (e.isDirectory) { out.mkdirs(); continue }
+                out.parentFile?.mkdirs()
+                out.outputStream().use { zip.copyTo(it) }
+                count++
+            }
+        }
+        mark.writeText(version)
+        android.util.Log.i("rigalong-ui", "OB-Xf's patches unpacked: $count")
     }
 
     /**
@@ -379,3 +428,7 @@ private const val REWARM_MS = 10 * 60 * 1000L
 private const val SURGE_ZIP = "surge-xt-core.zip"
 /** In Surge XT's folder: which zip (by its length) the app unpacked there. Absent: the folder is somebody's own. */
 private const val SURGE_MARK = ".rigalong-factory"
+/** OB-Xf's patches as the APK carries them (app/build.gradle.kts, packObxfPatches). */
+private const val OBXF_ZIP = "obxf-patches.zip"
+/** In the app's OB-Xf folder: which zip (by its length) was unpacked there. */
+private const val OBXF_MARK = ".rigalong-set"

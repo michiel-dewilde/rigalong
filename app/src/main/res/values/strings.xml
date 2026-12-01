@@ -96,6 +96,7 @@
     <string name="engine_plaits">Plaits</string>
     <string name="engine_fluid">FluidSynth</string>
     <string name="engine_rings">Rings</string>
+    <string name="engine_obxf">OB-Xf</string>
 
     <!-- songs -->
     <string name="new_song">New song</string>

@@ -153,6 +153,7 @@ int Rack::engineNamed(const std::string& name) const {
 const char* Rack::engineName(int type) const {
     // The song-only engines have no first instance to ask.
     if (type == kRings) return rigalong::RingsNode::kTypeName;
+    if (type == kObxf) return rigalong::ObxfNode::kTypeName;
     const int count = std::min(instanceCount(), static_cast<int>(kBuilt));
     for (int i = 0; i < count; ++i) {
         if (mInstanceType[i] == type) return mInstanceNode[i]->typeName();
@@ -373,6 +374,7 @@ int Rack::addInstance(int type, double rate, const std::function<bool(std::strin
         case kPlaits:  node = std::make_unique<rigalong::PlaitsNode>();  level = rigalong::PlaitsNode::kLevel; break;
         case kFluid:   node = std::make_unique<rigalong::FluidNode>();   level = rigalong::FluidNode::kLevel; break;
         case kRings:   node = std::make_unique<rigalong::RingsNode>();   level = rigalong::RingsNode::kLevel; break;
+        case kObxf:    node = std::make_unique<rigalong::ObxfNode>();    level = rigalong::ObxfNode::kLevel; break;
         default: return -1;
     }
     node->setParam(level, 0.0f);   // silent until the song gives it a level
@@ -455,6 +457,7 @@ std::string Rack::instancePreset(int i) const {
         case kSfizz: return static_cast<rigalong::SfizzNode*>(n)->instrumentId();
         case kSurge: return static_cast<rigalong::SurgeNode*>(n)->currentPatchName();
         case kFluid: return static_cast<rigalong::FluidNode*>(n)->currentSoundFontName();
+        case kObxf: return static_cast<rigalong::ObxfNode*>(n)->currentPatchName();
         default: return {};
     }
 }
@@ -530,6 +533,10 @@ void Rack::loadInstancePreset(int i, const std::string& name, int program, const
             }
             return;
         }
+        case kObxf:
+            static_cast<rigalong::ObxfNode*>(n)->requestPatchNamed(name);   // remembered until the library is in
+            kickObxf(i);
+            return;
         case kRings: {
             // A Rings sound is its model, by name, as a Plaits one is.
             for (int k = 0; k < rigalong::RingsNode::kNumModels; ++k) {
@@ -587,6 +594,34 @@ void Rack::loadInstancePreset(int i, const std::string& name, int program, const
             return;
         }
     }
+}
+
+void Rack::kickObxf(int i) {
+    auto* o = static_cast<rigalong::ObxfNode*>(instanceNode(i));
+    if (o == nullptr || !o->wantsPatch()) return;
+    // One loader per instance at a time; a request made while it runs is taken
+    // up by it (applyRequested loops), or, if it arrives after the loop's last
+    // look, by the check after the flag goes down -- as FluidSynth's loader does.
+    if (mInstanceBusy[i].exchange(true, std::memory_order_acq_rel)) return;
+    if (!runOnBigStack([this, o, i] {
+            for (;;) {
+                o->applyRequested();
+                mInstanceBusy[i].store(false, std::memory_order_release);
+                if (!o->wantsPatch() || mInstanceBusy[i].exchange(true, std::memory_order_acq_rel)) break;
+            }
+        })) mInstanceBusy[i].store(false, std::memory_order_release);
+}
+
+void Rack::initObxfAsync(const std::vector<std::string>& dirs) {
+    runOnBigStack([this, dirs] {
+        rigalong::obxf::scanPatches(dirs);
+        LOGI("OB-Xf: %zu patches", rigalong::obxf::patchNames().size());
+        for (int i = 0; i < instanceCount(); ++i) {
+            if (mInstanceType[i] != kObxf) continue;
+            static_cast<rigalong::ObxfNode*>(mInstanceNode[i])->libraryChanged();
+            kickObxf(i);
+        }
+    });
 }
 
 // ------------------------------------------------------------------- gates
@@ -752,6 +787,10 @@ void Rack::resetProfiles() {
     if (mSurge != nullptr) mSurge->resetProfile();
     if (mDexed != nullptr) mDexed->resetProfile();
     if (mPlaits != nullptr) mPlaits->resetProfile();
+    for (int i = 0; i < instanceCount(); ++i) {
+        if (mInstanceType[i] == kRings) static_cast<rigalong::RingsNode*>(mInstanceNode[i])->resetProfile();
+        if (mInstanceType[i] == kObxf) static_cast<rigalong::ObxfNode*>(mInstanceNode[i])->resetProfile();
+    }
     if (mFluid != nullptr) mFluid->resetProfile();
     if (mSetBfree != nullptr) mSetBfree->resetProfile();
     if (mSfizz != nullptr) mSfizz->resetProfile();

@@ -79,6 +79,8 @@ instantiate/init/render sequence, which is what `HammondNode` follows.
 | **msfa** (inside Dexed) | **Apache-2.0** | the DX7 engine, `third_party/dexed/Source/msfa`, linked. Permissive, so it imposes nothing |
 | **Plaits** (Mutable Instruments) | MIT | sixteen synthesis models, linked as part of `surge::eurorack` -- no separate clone, covered by the Surge pin |
 | **Rings** (Mutable Instruments) | MIT | the resonator, `third_party/eurorack` (rings/ only), linked as the `rings` target. Built against Surge's stmlib, never eurorack's own (CMakeLists.txt) |
+| **OB-Xf** (Surge Synth Team) | **GPL-3.0-or-later** | the Oberheim-style polysynth, `third_party/obxf`, its header-only engine compiled in one file of ours (`obxf/ObxfEngine.cpp`, the `obxf` target). The open continuation of OB-Xd (discoDSP, after 2DaT's Obxd); discoDSP's OB-Xd itself has since gone freeware and closed (its repository is now a README pointing at Retromulator). No JUCE: a shim of ours (`obxf/shim`) supplies the few pieces the engine names. `obxf/ObxfParams.inc` and `obxf/shim/SynthParam.h` are GENERATED from OB-Xf's sources by `tools/gen_obxf_params.py` (names, defaults, setters, copied) and `shim/Utils.h` copies one function, `getPitch` -- all GPL-3, as this project is |
+| OB-Xf's 493 factory patches | (OB-Xf's) | shipped in the APK as one zip packed at build time from `third_party/obxf/assets/installer/.../Patches`, at the pinned revision -- like the DX7 cartridges, what OB-Xf ships, from its own tree |
 | Plaits per-model parameter labels | **GPL-3-or-later** | a table of names copied from Surge XT's `TwistOscillator` into `cpp/graph/PlaitsNode.cpp`. Attributed in the source. Combines because this project is GPL-3-or-later too |
 | **FluidSynth** | **LGPL-2.1-or-later** | SF2/SF3, `third_party/fluidsynth`, linked statically. See the note below -- this is the first LGPL component |
 | **stb_vorbis** | public domain / MIT | `third_party/stb`, one file, the Ogg Vorbis decoder for SF3 samples |
@@ -207,8 +209,9 @@ repository was cloned from, over ssh or https alike.
 | FluidSynth | michiel-dewilde/fluidsynth | FluidSynth/fluidsynth | `71e85b2c` (2.6.1, 2026-09-19) | 2 commits |
 | stb (stb_vorbis) | michiel-dewilde/stb | nothings/stb | `2c980bb5` (2026-08-01) | unmodified |
 | eurorack (Rings) | michiel-dewilde/eurorack | pichenettes/eurorack | `f4cfa769` (2026-10-12) | unmodified |
+| OB-Xf | michiel-dewilde/OB-Xf | surge-synthesizer/OB-Xf | `7a5a548c` (2026-11-28) | unmodified |
 
-setBfree, stb and eurorack are forked although nothing in them is changed, because
+setBfree, stb, eurorack and OB-Xf are forked although nothing in them is changed, because
 relative submodule urls require every submodule to live under the same owner.
 Their branches sit exactly on the upstream commit.
 
