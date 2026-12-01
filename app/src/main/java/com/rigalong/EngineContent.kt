@@ -15,7 +15,7 @@ class EngineContent(private val context: Context, private val prefs: SharedPrefe
     private val assets get() = context.assets
     private fun getExternalFilesDir(type: String?) = context.getExternalFilesDir(type)
 
-    /** Every engine's content, once per process: the first instrument, then Surge XT, Dexed, FluidSynth, OB-Xf and amsynth. */
+    /** Every engine's content, once per process: the first instrument, then Surge XT, Dexed, FluidSynth, OB-Xf, amsynth and Aeolus. */
     fun start() {
         loadFirstInstrument()
         startSurge()
@@ -23,6 +23,7 @@ class EngineContent(private val context: Context, private val prefs: SharedPrefe
         startFluid()
         startObxf()
         startAmsynth()
+        startAeolus()
     }
 
     /**
@@ -62,20 +63,38 @@ class EngineContent(private val context: Context, private val prefs: SharedPrefe
         }, "amsynth-banks").start()
     }
 
-    private fun installObxfPatches(dir: java.io.File) = unpackZipAsset(OBXF_ZIP, dir)
+    /**
+     * Aeolus's stops from the APK into the app's own storage, as OB-Xf's patches,
+     * and a folder for the waves the organ computes from them -- Aeolus's own
+     * .ae1 files, 51 MB for the default organ, which make the next start read
+     * instead of compute (2 s against 9 on the laptop). Those files record the
+     * rate and the tuning they were made for, not the stops, so a new set of
+     * stops empties the folder.
+     */
+    private fun startAeolus() {
+        val stops = java.io.File(filesDir, "aeolus-stops")
+        val waves = java.io.File(filesDir, "aeolus-waves").apply { mkdirs() }
+        Thread({
+            runCatching { if (unpackZipAsset(AEOLUS_ZIP, stops)) waves.listFiles()?.forEach { it.delete() } }
+                .onFailure { android.util.Log.e("rigalong-ui", "Aeolus's stops were not unpacked: $it") }
+            NativeBridge.nativeInitAeolus(stops.absolutePath, waves.absolutePath)
+        }, "aeolus-stops").start()
+    }
+
+    private fun installObxfPatches(dir: java.io.File) { unpackZipAsset(OBXF_ZIP, dir) }
 
     /**
      * Unpacks the APK's [zip] into [dir] -- the app's own folder for that
      * engine -- unless the set there is already that one: the zip's length,
      * kept in [OBXF_MARK] inside the folder, says which it is. Replaced whole,
-     * so what a newer set dropped goes with it.
+     * so what a newer set dropped goes with it. True if it unpacked.
      */
-    private fun unpackZipAsset(zip: String, dir: java.io.File) {
+    private fun unpackZipAsset(zip: String, dir: java.io.File): Boolean {
         val version = runCatching { assets.openFd(zip).use { it.length.toString() } }.getOrNull()
             ?: runCatching { assets.open(zip).use { it.available().toString() } }.getOrNull()
-            ?: return
+            ?: return false
         val mark = java.io.File(dir, OBXF_MARK)
-        if (mark.exists() && mark.readText().trim() == version) return
+        if (mark.exists() && mark.readText().trim() == version) return false
         // Ours alone, so replaced whole: a patch the new set dropped goes with it.
         dir.deleteRecursively()
         dir.mkdirs()
@@ -94,6 +113,7 @@ class EngineContent(private val context: Context, private val prefs: SharedPrefe
         }
         mark.writeText(version)
         android.util.Log.i("rigalong-ui", "$zip unpacked: $count files")
+        return true
     }
 
     /**
@@ -458,3 +478,5 @@ private const val OBXF_ZIP = "obxf-patches.zip"
 private const val OBXF_MARK = ".rigalong-set"
 /** amsynth's banks as the APK carries them (app/build.gradle.kts, packAmsynthBanks). */
 private const val AMSYNTH_ZIP = "amsynth-banks.zip"
+/** Aeolus's stops as the APK carries them (app/build.gradle.kts, packAeolusStops). */
+private const val AEOLUS_ZIP = "aeolus-stops.zip"

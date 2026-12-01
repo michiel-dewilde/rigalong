@@ -34,6 +34,7 @@ internal fun engineLabel(e: RackEngine): String = stringResource(when (e) {
     RackEngine.RINGS -> R.string.engine_rings
     RackEngine.OBXF -> R.string.engine_obxf
     RackEngine.AMSYNTH -> R.string.engine_amsynth
+    RackEngine.AEOLUS -> R.string.engine_aeolus
 })
 
 private val NOTE_NAMES = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")

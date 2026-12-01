@@ -699,6 +699,37 @@ default bank. VoiceAllocationUnit is the whole engine and takes parameters
 from an amsynth Preset it observes, so the node owns one and reads .bank
 files itself. Ten files and freeverb. Process() takes at most 64 frames.
 
+## 5k. Aeolus, without its threads
+
+**Aeolus's synthesis is separable; its program is not.** Addsynth (a stop),
+Rankwave/Pipewave (its pipes), Division, Asection and Reverb are plain C++;
+Model and Audio are clthreads threads that pass 32-bit action words and own
+JACK/ALSA, MIDI and a GUI. aeolus/AeolusEngine.cpp does their part: builds
+the divisions, computes or reads back the waves, applies Aeolus's own
+actions (4/5 coupler, 6/7 stop, 16 tremulant), keeps the 61-key map and
+renders a 64-frame period.
+
+**The organ's layout is generated, so its stops are parameters from the
+start.** tools/gen_aeolus.py reads the definition (keyboards, divisions,
+ranks, groups) and each .ae0's name (UTF-8; '$' is a panel line break, and
+"Quinta-$dena" is one word) and writes AeolusInstrument.inc: 57 elements,
+"I Principal 8" .. "P P+III". The sound is computed on the device.
+
+**The waves are computed, then cached.** 49 ranks: 8.9 s the first time on
+the laptop, 2.0 s read back from Aeolus's own .ae1 files (51 MB) after.
+The .ae1 files record the rate and tuning, not the stops: a new set of
+stops empties the cache (EngineContent.startAeolus).
+
+**Pipewave's statics are shared scratch, sized once.** initstatic allocated
+_arg/_att at the FIRST rate seen, so a later, higher rate overflowed them --
+patched on the mirror; and two organs must not compute at once (a lock).
+The node builds on its own thread, again when prepare() brings a new rate,
+plays silence until an organ for this rate is handed over, and never frees
+one on the render thread (the builder empties mRetired before offering).
+
+**Aeolus ships no registrations**: the default instrument's presets file has
+the MIDI setup and no presets. A song's sound is its stops.
+
 ## 6. Instrument content
 
 **Instruments are content, not code.** They live outside the APK under

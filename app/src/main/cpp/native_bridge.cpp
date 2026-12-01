@@ -484,6 +484,18 @@ Java_com_rigalong_NativeBridge_nativeAmsynthPresetNames(JNIEnv* env, jobject) {
     return out;
 }
 
+// ---------------------------------------------------------------- aeolus
+
+JNIEXPORT void JNICALL
+Java_com_rigalong_NativeBridge_nativeInitAeolus(JNIEnv* env, jobject, jstring stops, jstring waves) {
+    auto str = [env](jstring j) {
+        std::string s;
+        if (const char* c = j ? env->GetStringUTFChars(j, nullptr) : nullptr) { s = c; env->ReleaseStringUTFChars(j, c); }
+        return s;
+    };
+    engine().rack().initAeolus(str(stops), str(waves));
+}
+
 // ------------------------------------------------------------- fluidsynth
 //
 // A SoundFont is content, like an SFZ instrument: it lives outside the APK and

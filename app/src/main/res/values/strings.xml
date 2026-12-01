@@ -98,6 +98,7 @@
     <string name="engine_rings">Rings</string>
     <string name="engine_obxf">OB-Xf</string>
     <string name="engine_amsynth">amsynth</string>
+    <string name="engine_aeolus">Aeolus</string>
 
     <!-- songs -->
     <string name="new_song">New song</string>

@@ -155,6 +155,7 @@ const char* Rack::engineName(int type) const {
     if (type == kRings) return rigalong::RingsNode::kTypeName;
     if (type == kObxf) return rigalong::ObxfNode::kTypeName;
     if (type == kAmsynth) return rigalong::AmsynthNode::kTypeName;
+    if (type == kAeolus) return rigalong::AeolusNode::kTypeName;
     const int count = std::min(instanceCount(), static_cast<int>(kBuilt));
     for (int i = 0; i < count; ++i) {
         if (mInstanceType[i] == type) return mInstanceNode[i]->typeName();
@@ -377,6 +378,7 @@ int Rack::addInstance(int type, double rate, const std::function<bool(std::strin
         case kRings:   node = std::make_unique<rigalong::RingsNode>();   level = rigalong::RingsNode::kLevel; break;
         case kObxf:    node = std::make_unique<rigalong::ObxfNode>();    level = rigalong::ObxfNode::kLevel; break;
         case kAmsynth: node = std::make_unique<rigalong::AmsynthNode>(); level = rigalong::AmsynthNode::kLevel; break;
+        case kAeolus:  node = std::make_unique<rigalong::AeolusNode>();  level = rigalong::AeolusNode::kLevel; break;
         default: return -1;
     }
     node->setParam(level, 0.0f);   // silent until the song gives it a level
@@ -449,6 +451,8 @@ bool Rack::instanceBusy(int i) const {
             default: return false;
         }
     }
+    // An organ being computed is a preset landing: the song's stops wait for it.
+    if (mInstanceType[i] == kAeolus && static_cast<rigalong::AeolusNode*>(mInstanceNode[i])->building()) return true;
     return mInstanceBusy[i].load(std::memory_order_acquire);
 }
 
@@ -461,6 +465,7 @@ std::string Rack::instancePreset(int i) const {
         case kFluid: return static_cast<rigalong::FluidNode*>(n)->currentSoundFontName();
         case kObxf: return static_cast<rigalong::ObxfNode*>(n)->currentPatchName();
         case kAmsynth: return static_cast<rigalong::AmsynthNode*>(n)->currentPresetName();
+        case kAeolus: return rigalong::AeolusNode::kInstrument;
         default: return {};
     }
 }
@@ -544,6 +549,8 @@ void Rack::loadInstancePreset(int i, const std::string& name, int program, const
             static_cast<rigalong::AmsynthNode*>(n)->requestPresetNamed(name);
             kickAmsynth(i);
             return;
+        case kAeolus:
+            return;     // one instrument, built with the instance; the sound is its stops
         case kRings: {
             // A Rings sound is its model, by name, as a Plaits one is.
             for (int k = 0; k < rigalong::RingsNode::kNumModels; ++k) {
@@ -651,6 +658,12 @@ void Rack::initAmsynthAsync(const std::vector<std::string>& dirs) {
             kickAmsynth(i);
         }
     });
+}
+
+void Rack::initAeolus(const std::string& stops, const std::string& waveCache) {
+    rigalong::aeolus::setFolders(stops, waveCache);
+    for (int i = 0; i < instanceCount(); ++i)
+        if (mInstanceType[i] == kAeolus) static_cast<rigalong::AeolusNode*>(mInstanceNode[i])->requestBuild();
 }
 
 // ------------------------------------------------------------------- gates
@@ -820,6 +833,7 @@ void Rack::resetProfiles() {
         if (mInstanceType[i] == kRings) static_cast<rigalong::RingsNode*>(mInstanceNode[i])->resetProfile();
         if (mInstanceType[i] == kObxf) static_cast<rigalong::ObxfNode*>(mInstanceNode[i])->resetProfile();
         if (mInstanceType[i] == kAmsynth) static_cast<rigalong::AmsynthNode*>(mInstanceNode[i])->resetProfile();
+        if (mInstanceType[i] == kAeolus) static_cast<rigalong::AeolusNode*>(mInstanceNode[i])->resetProfile();
     }
     if (mFluid != nullptr) mFluid->resetProfile();
     if (mSetBfree != nullptr) mSetBfree->resetProfile();

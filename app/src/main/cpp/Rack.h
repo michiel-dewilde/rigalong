@@ -18,6 +18,7 @@
 #include "graph/RingsNode.h"
 #include "graph/ObxfNode.h"
 #include "graph/AmsynthNode.h"
+#include "graph/AeolusNode.h"
 #include "graph/FluidNode.h"
 #include "graph/Nodes.h"
 #include "graph/FxNode.h"
@@ -48,7 +49,7 @@ public:
     // start-up load (LOG 2026-12-01). The app names engines, never numbers
     // them (nativeAddInstance takes Node::typeName), so the order here is the
     // rack's own business.
-    enum Engine { kSfizz, kSetBfree, kSurge, kDexed, kPlaits, kFluid, kRings, kObxf, kAmsynth, kEngines };
+    enum Engine { kSfizz, kSetBfree, kSurge, kDexed, kPlaits, kFluid, kRings, kObxf, kAmsynth, kAeolus, kEngines };
     static constexpr int kBuilt = kFluid + 1;
     static constexpr int kMaxInstances = 24;
 
@@ -131,6 +132,9 @@ public:
     void initObxfAsync(const std::vector<std::string>& dirs);
     // The same for amsynth's banks.
     void initAmsynthAsync(const std::vector<std::string>& dirs);
+    // Where Aeolus' stops are and where computed waves are kept; every Aeolus
+    // instance that could not build its organ yet builds it now.
+    void initAeolus(const std::string& stops, const std::string& waveCache);
     void loadSoundFontNamedAsync(const std::string& name);
 
     // Queues an SFZ load for the first sfizz. Returns immediately: parsing an

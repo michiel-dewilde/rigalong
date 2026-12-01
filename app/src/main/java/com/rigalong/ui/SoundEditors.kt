@@ -567,6 +567,8 @@ internal fun presetChoices(e: RackEngine, host: EngineHost): List<PresetChoice> 
         RackEngine.RINGS -> plain(NativeBridge.nativeRingsModelNames().toList())
         RackEngine.OBXF -> plain(NativeBridge.nativeObxfPatchNames().toList())
         RackEngine.AMSYNTH -> plain(NativeBridge.nativeAmsynthPresetNames().toList())
+        // One instrument; the registration is its stops, on the panel.
+        RackEngine.AEOLUS -> plain(listOf("Aeolus"))
     }
 }.getOrDefault(emptyList())
 

@@ -341,8 +341,53 @@ val packAmsynthBanks = tasks.register<PackAmsynthBanks>("packAmsynthBanks") {
     outputDir.set(layout.buildDirectory.dir("generated/amsynth-assets"))
 }
 
+// --------------------------------------------------------------- Aeolus's stops
+//
+// The stop definitions of Aeolus' default organ (third_party/aeolus-stops, the
+// .ae0 files; GPL-2-or-later per Debian's packaging), as one zip, unpacked by
+// EngineContent.startAeolus. The organ's waves are computed from them on the
+// device; its layout is compiled in (tools/gen_aeolus.py).
+abstract class PackAeolusStops : DefaultTask() {
+    @get:InputFiles
+    abstract val stops: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun pack() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        out.mkdirs()
+        val base = stops.files.firstOrNull { it.isDirectory }
+        if (base == null) {
+            logger.lifecycle("Aeolus: no stops -- run tools/init_deps.sh")
+            return
+        }
+        var count = 0
+        ZipOutputStream(File(out, "aeolus-stops.zip").outputStream().buffered()).use { zip ->
+            for (f in base.listFiles { f -> f.isFile && f.extension == "ae0" }.orEmpty().sortedBy { it.name }) {
+                val e = ZipEntry(f.name)
+                e.time = 0L
+                zip.putNextEntry(e)
+                f.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+                count++
+            }
+        }
+        logger.lifecycle("Aeolus: packed $count stops")
+    }
+}
+
+val packAeolusStops = tasks.register<PackAeolusStops>("packAeolusStops") {
+    description = "Pack Aeolus's stop definitions into one generated asset."
+    stops.from(file("../third_party/aeolus-stops"))
+    outputDir.set(layout.buildDirectory.dir("generated/aeolus-assets"))
+}
+
 androidComponents {
     onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(packAeolusStops) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(packAmsynthBanks) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(unpackDx7Banks) { it.outputDir }
         variant.sources.assets?.addGeneratedSourceDirectory(packSurgeFactory) { it.outputDir }

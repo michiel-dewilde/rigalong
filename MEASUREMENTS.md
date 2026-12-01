@@ -885,6 +885,9 @@ so the tablet is about 3-5x faster than this laptop on this kind of code.
 | OB-Xf idle | 0.008 ms | | -- |
 | amsynth init sound, 10 keys | 0.16 ms | ~0.03-0.05 ms | -- |
 | amsynth idle (freeverb runs) | 0.031 ms | | -- |
+| Aeolus, plenum (I + P), 4-note chord | 0.145 ms | ~0.03-0.05 ms | -- |
+| Aeolus idle (space and reverb run) | 0.075 ms | | -- |
+| Aeolus organ build, computed / from cache | 8.9 s / 2.0 s | | -- |
 
 (Two ranges for Rings: two runs, the laptop's own jitter.)
 
@@ -896,6 +899,7 @@ four-note chord at velocity 100):
 | Rings (0.25), per model | -18 .. -26 dBFS | -8.7 .. -21 | 10 notes at 127, MODAL: +2.4 |
 | OB-Xf (0.5), 493 patches | init -24.1 | -12.0 | -1.0 |
 | amsynth (0.4), 3,482 presets | init -13.1 | -11.4 | -1.8 |
+| Aeolus (0.6; measured at 1.0) | I Principal 8, C4: -19.5 | plenum I+P: -5.1 (at 1.0) | -- |
 
 ## 6. Still open
 

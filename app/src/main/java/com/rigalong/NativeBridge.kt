@@ -155,6 +155,11 @@ object NativeBridge {
     external fun nativeInitAmsynth(dirs: Array<String>)
     external fun nativeAmsynthPresetNames(): Array<String>
 
+    // --- Aeolus --------------------------------------------------------------
+    // Where the stops are and where computed waves are kept. One instrument;
+    // its sound is its stops, which are parameters.
+    external fun nativeInitAeolus(stops: String, waves: String)
+
     // ----------------------------------------------------------- fluidsynth
     //
     // SF2 and SF3 SoundFonts. Fonts live beside the instrument library, not in
