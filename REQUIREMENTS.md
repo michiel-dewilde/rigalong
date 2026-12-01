@@ -1099,7 +1099,7 @@ Stated (2026-10-11)
   Plaits, FluidSynth. No additions for now; new engines can come later as
   nodes without changing the model.
   * (2026-12-01, Michiel) **Additions now:** Rings first, then OB-Xf,
-    Aeolus and amsynth; Vital left out. An added engine exists only as a
+    Aeolus and amsynth; Vital and Helm left out (Michiel, 2026-12-01: Helm "yes", leave it out). An added engine exists only as a
     song's instance (the six stay built at start-up), and an engine is
     known by its names, never by its place in a list: nothing a song
     hashes to depends on the order of the engines.
